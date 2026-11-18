@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import './R_Amenities.css'; // Assuming you will create a separate CSS file for styles
 import logo from './logo-original.png'
 import { Link } from 'react-router-dom';
+import { apiFetch } from './api';
 const Amenities = () => {
     const handleLogout = () => {
       localStorage.removeItem('adminToken');
-      window.location.href = '/login';
+      window.location.hash = '#/login';
     };
     const [stats, setStats] = useState({ total: 0, breakdown: { Spa: 0, Gym: 0, Breakfast: 0, 'Airport Transfer': 0 } });
     const [modalAmenity, setModalAmenity] = useState(null);
@@ -49,7 +50,7 @@ const Amenities = () => {
         
         const timestamp = Date.now();
         try {
-          const resp = await fetch(`http://localhost:5000/api/admin/amenities/stats?_=${timestamp}`, {
+          const resp = await apiFetch(`/api/admin/amenities/stats?_=${timestamp}`, {
             method: 'GET',
             headers: { 
               'Authorization': `Bearer ${token}`,
@@ -93,7 +94,7 @@ const Amenities = () => {
         try {
           // Clear existing bookings first to ensure fresh data
           setAmenityBookings([]);
-          const resp = await fetch(`http://localhost:5000/api/admin/amenities/bookings?amenity=${encodeURIComponent(modalAmenity)}`, {
+          const resp = await apiFetch(`/api/admin/amenities/bookings?amenity=${encodeURIComponent(modalAmenity)}`, {
             headers: { 
               'Authorization': `Bearer ${token}`,
               'Cache-Control': 'no-cache'

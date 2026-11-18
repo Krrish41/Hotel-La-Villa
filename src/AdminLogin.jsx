@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import "./AdminLogin.css";
 import logo from "./logo-original.png";
 import Footer from "./footer";
+import { apiFetch, DEMO_MODE, DEMO_ADMIN } from './api';
 
 const AdminLogin = () => {
 const [email, setEmail] = useState("");
@@ -17,7 +18,7 @@ e.preventDefault();
 setError(""); // reset any old error
 
 try {
-  const response = await fetch("http://localhost:5000/api/admin-login", {
+  const response = await apiFetch("/api/admin-login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -76,6 +77,17 @@ return (
               LOGIN
             </button>
           </form>
+
+          {DEMO_MODE && (
+            <div
+              data-testid="demo-credentials"
+              style={{ marginTop: '14px', padding: '8px 10px', border: '1px dashed #E1BB80', borderRadius: '6px', fontSize: '13px', lineHeight: 1.5 }}
+            >
+              <strong>Demo mode:</strong> use these demo-only credentials.
+              <br />Email: <code>{DEMO_ADMIN.email}</code>
+              <br />Password: <code>{DEMO_ADMIN.password}</code>
+            </div>
+          )}
 
           <p className="terms">
             <button type="button" className="linklike" onClick={() => setShowTerms(true)}>Terms of Use</button>

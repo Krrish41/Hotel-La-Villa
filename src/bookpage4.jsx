@@ -5,6 +5,8 @@ import room2 from './single2.jpg';
 import room3 from './single3.jpg';
 import room4 from './double4.jpg';
 import Footer from "./footer";
+import { apiFetch } from './api';
+import { nightsFromState } from './stay';
 
 
 const HotelBookingPage4 = () => {
@@ -59,7 +61,8 @@ const HotelBookingPage4 = () => {
   }, []);
 
   // Calculate total price
-  const totalPrice = room.basePrice + 
+  const nights = nightsFromState(location.state);
+  const totalPrice = room.basePrice * nights + 
     Array.from(selectedAmenities).reduce((sum, id) => {
       const amenity = room.amenities.find(a => a.id === id);
       return sum + (amenity?.price || 0);
@@ -111,7 +114,7 @@ const HotelBookingPage4 = () => {
     };
 
     try {
-      const response = await fetch('http://localhost:5000/api/bookings', {
+      const response = await apiFetch('/api/bookings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -224,9 +227,9 @@ const HotelBookingPage4 = () => {
               color: colors.accent,
               fontWeight: 'bold'
             }}>
-              ${totalPrice.toLocaleString()}
+              ₹{totalPrice.toLocaleString()}
             </div>
-            <p style={{ color: colors.dark, fontSize:'1rem' }}>for 1 night</p>
+            <p style={{ color: colors.dark, fontSize:'1rem' }}>for {nights} night{nights === 1 ? '' : 's'}</p>
           </div>
 
           {/* Amenities Selection */}

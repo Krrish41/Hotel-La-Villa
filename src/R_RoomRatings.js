@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 const RoomRatings = () => {
     const handleLogout = () => {
       localStorage.removeItem('adminToken');
-      window.location.href = '/login';
+      window.location.hash = '#/login';
     };
     return (
         <div className="rating-container">

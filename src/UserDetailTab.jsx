@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import img1 from './logo-original.png'
 import "./UserDetailTab.css";
+import { apiFetch } from './api';
 
 const UserDetailTab = () => {
   const [filters, setFilters] = useState({ name: '', email: '', phone: '', roomType: '', checkIn: '', checkOut: '' });
@@ -12,13 +13,13 @@ const UserDetailTab = () => {
   const [editRow, setEditRow] = useState(null);
   const [editForm, setEditForm] = useState({});
 
-  const fetchBookings = async () => {
+  const fetchBookings = async (overrideFilters) => {
     setLoading(true);
     try {
       const token = localStorage.getItem('adminToken');
       const params = new URLSearchParams();
-      Object.entries(filters).forEach(([k,v]) => { if (v) params.set(k, v); });
-      const resp = await fetch(`http://localhost:5000/api/admin/bookings?${params.toString()}`, {
+      Object.entries(overrideFilters || filters).forEach(([k,v]) => { if (v) params.set(k, v); });
+      const resp = await apiFetch(`/api/admin/bookings?${params.toString()}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (resp.ok) {
@@ -42,16 +43,15 @@ const UserDetailTab = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ name: '', email: '', phone: '', roomType: '', checkIn: '', checkOut: '' });
-    // Automatically fetch all bookings after reset
-    setTimeout(() => {
-      fetchBookings();
-    }, 100);
+    const empty = { name: '', email: '', phone: '', roomType: '', checkIn: '', checkOut: '' };
+    setFilters(empty);
+    // Fetch all bookings right away (state updates are async, so pass the cleared filters explicitly)
+    fetchBookings(empty);
   };
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
-    window.location.href = '/login';
+    window.location.hash = '#/login';
   };
 
   const startEdit = (row) => {
@@ -91,7 +91,7 @@ const UserDetailTab = () => {
         total_price: Number(editForm.total_price),
         amenities: editForm.amenities
       };
-      const resp = await fetch(`http://localhost:5000/api/admin/bookings/${editRow}`, {
+      const resp = await apiFetch(`/api/admin/bookings/${editRow}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify(updateData)
@@ -112,7 +112,7 @@ const UserDetailTab = () => {
     if (!window.confirm('Delete this booking?')) return;
     const token = localStorage.getItem('adminToken');
     try {
-      const resp = await fetch(`http://localhost:5000/api/admin/bookings/${id}`, {
+      const resp = await apiFetch(`/api/admin/bookings/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -133,7 +133,11 @@ const UserDetailTab = () => {
       b.id, b.customer_name, b.customer_email, b.customer_phone, 
       b.room_type, b.check_in_date, b.check_out_date, b.total_price
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const esc = (v) => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [headers.join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -202,7 +206,7 @@ const UserDetailTab = () => {
             <input type="date" name="checkOut" value={filters.checkOut} onChange={handleFilterChange} />
           </div>
           <div className="search-buttons">
-            <button onClick={fetchBookings} disabled={loading}>{loading ? 'Loading...' : 'Search'}</button>
+            <button onClick={() => fetchBookings()} disabled={loading}>{loading ? 'Loading...' : 'Search'}</button>
             <button className="reset-btn" type="button" onClick={resetFilters}>Reset</button>
           </div>
         </div>

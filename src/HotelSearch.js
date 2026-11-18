@@ -32,7 +32,9 @@ export default function HotelSearch({ onSearch }) {
     // --- START OF MODIFICATION ---
     // Helper function to format a Date object to "YYYY-MM-DD"
     const formatDate = (date) => {
-      return date.toISOString().split('T')[0];
+      // Use local calendar fields: toISOString() converts to UTC and can shift the date by a day.
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     };
 
     // Format the dates before passing them

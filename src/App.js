@@ -22,12 +22,14 @@ import UserDetailTab from './UserDetailTab.jsx';
 
 // --- 1. IMPORT THE PROTECTED ROUTE COMPONENT ---
 import ProtectedRoute from './ProtectedRoute';
+import DemoBanner from './DemoBanner';
 
 const App = () => {
 
   return(
     <>
       <HomeMenu/>
+      <DemoBanner/>
       <Routes>
         {/* --- Your Public Routes --- */}
         <Route path="/" element={<Home />} />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import './R_Admin.css';
 import img1 from './logo-original.png'
 import { Link, useNavigate } from 'react-router-dom'; // <-- 1. Import useNavigate
+import { apiFetch } from './api';
 
 const Admin = () => {
   const navigate = useNavigate(); // <-- 2. Initialize navigate
@@ -112,7 +113,7 @@ const Admin = () => {
       const timestamp = Date.now();
       try {
         const [s, b, f] = await Promise.all([
-          fetch(`http://localhost:5000/api/admin/stats?_=${timestamp}`, { 
+          apiFetch(`/api/admin/stats?_=${timestamp}`, { 
             method: 'GET',
             headers: { 
               'Authorization': `Bearer ${token}`,
@@ -121,14 +122,14 @@ const Admin = () => {
               'Expires': '0'
             } 
           }),
-          fetch(`http://localhost:5000/api/admin/bookings?_=${timestamp}`, { 
+          apiFetch(`/api/admin/bookings?_=${timestamp}`, { 
             method: 'GET',
             headers: { 
               'Authorization': `Bearer ${token}`,
               'Cache-Control': 'no-cache'
             } 
           }),
-          fetch(`http://localhost:5000/api/admin/feedback?_=${timestamp}`, { 
+          apiFetch(`/api/admin/feedback?_=${timestamp}`, { 
             method: 'GET',
             headers: { 
               'Authorization': `Bearer ${token}`,

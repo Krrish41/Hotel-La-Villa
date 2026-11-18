@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import './Feedback.css';
 import Footer from './footer';
+import { apiFetch } from './api';
 
 const FeedbackForm = () => {
   const [name, setName] = useState('');
@@ -17,7 +18,7 @@ const FeedbackForm = () => {
     setSubmitted(false);
 
     try {
-      const resp = await fetch('http://localhost:5000/api/feedback', {
+      const resp = await apiFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, amenitiesRating, hospitalityRating, comments })
