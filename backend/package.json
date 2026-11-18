@@ -1,15 +1,17 @@
 {
-  "name": "backend",
+  "name": "hotel-la-villa-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Express + MySQL API for Hotel La Villa",
   "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test"
+  },
+  "license": "ISC",
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
@@ -18,3 +20,4 @@
     "mysql2": "^3.15.3"
   }
 }
+
