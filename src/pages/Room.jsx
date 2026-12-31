@@ -54,7 +54,9 @@ function BookingForm({ room, stay, onBooked }) {
     setError('');
     setSending(true);
     try {
-      onBooked(await request('/api/bookings', { method: 'POST', body: { name, email, phone, roomType: room.type, ...stay, amenities } }));
+      onBooked(
+        await request('/api/bookings', { method: 'POST', body: { name, email, phone, roomType: room.type, ...stay, amenities } }),
+      );
     } catch (e) {
       setError(e.message);
       setSending(false);
@@ -85,7 +87,15 @@ function BookingForm({ room, stay, onBooked }) {
       </label>
       <label>
         Phone number
-        <input name="phone" type="tel" required maxLength={32} pattern="\+?[0-9\s\-]{7,}" title="At least 7 digits" autoComplete="tel" />
+        <input
+          name="phone"
+          type="tel"
+          required
+          maxLength={32}
+          pattern="\+?[0-9\s\-]{7,}"
+          title="At least 7 digits"
+          autoComplete="tel"
+        />
       </label>
       <p className="total">
         <strong>{formatMoney(quote.total)}</strong> for {count(quote.nights, 'night')}
@@ -113,32 +123,40 @@ export default function Room() {
 
   if (!room) return <NotFound />;
   return (
-    <div className="page room">
-      <div>
+    <div className="split">
+      <div className="split-photo">
         <Photo photo={room.photo} />
-        <h1>{room.type}</h1>
+        <h1 className="display">{room.type}</h1>
+      </div>
+      <div className="split-text">
         <p>
-          {room.summary} {formatMoney(ROOM_RATES[room.type])} a night.
+          {room.summary} <strong>{formatMoney(ROOM_RATES[room.type])}</strong> a night.
         </p>
         <ul>
           {room.details.map((detail) => (
             <li key={detail}>{detail}</li>
           ))}
         </ul>
+        {booking ? (
+          <Confirmation {...booking} />
+        ) : (
+          <>
+            <StayForm
+              key={searchParams.toString()}
+              {...stay}
+              submitLabel="Use these dates"
+              quiet={!!stay}
+              onSubmit={setSearchParams}
+            />
+            {stay ? (
+              <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
+            ) : (
+              <p>Choose your dates to see the price and book.</p>
+            )}
+          </>
+        )}
         <Link to={`/booking${stay ? `?${createSearchParams(stay)}` : ''}`}>See all rooms</Link>
       </div>
-      {booking ? (
-        <Confirmation {...booking} />
-      ) : (
-        <div>
-          <StayForm key={searchParams.toString()} {...stay} submitLabel="Use these dates" quiet={!!stay} onSubmit={setSearchParams} />
-          {stay ? (
-            <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
-          ) : (
-            <p>Choose your dates to see the price and book.</p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

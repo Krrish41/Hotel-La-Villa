@@ -6,7 +6,9 @@ A booking site for a made-up hotel, with a dashboard for its manager. Guests pic
 
 The hosted version is a demo without a server. It runs the same booking rules in your browser and keeps everything there, so nobody else sees what you book. To open the manager pages, click **Manager** and log in with `demo.manager@example.com` and `demo-admin-123`.
 
-![Manager page with arrivals, departures, rooms taken tonight and bars for the income of six months](docs/manager-today.png)
+![Start page: a villa by day, with the night and lit windows where the pointer has been](docs/day-and-night.jpg)
+
+On the start page the pointer, or a finger, opens the night inside the day. Scrolling leads through the gate into the courtyard and past the rooms.
 
 ## What it does
 
@@ -19,16 +21,17 @@ For guests:
 
 For the manager:
 
-- Arrivals and departures of the day, rooms taken tonight by type, staff that is not assigned
+- The house tonight: one window per room, lit if the room is taken
+- Arrivals and departures of the day, staff that is not assigned
 - Income by month and by day, and rooms taken on the next 7 nights, refreshed every 10 seconds
 - Search in bookings by name, email, phone, room and dates. The address of the page keeps the filters
 - Editing a booking. If the stay changes, the price is worked out again and the rooms are checked again
 - Export of the filtered bookings as CSV for Excel or Google Sheets
 - Income per amenity with the bookings behind it, and all ratings with their average
 
-It works with the keyboard and on a phone 360 pixels wide.
+It works with the keyboard and on a phone 360 pixels wide. If the system asks for reduced motion, the villa stands still and a button switches between day and night.
 
-![Rooms page with the free rooms and prices for three nights](docs/rooms.png)
+![Manager page: a house with 100 windows, lit for the rooms that are taken tonight](docs/manager-today.jpg)
 
 ## Run it with the real server
 
@@ -76,6 +79,8 @@ The rules live in files without any framework: [pricing.js](backend/pricing.js) 
 
 Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked.
 
+The night is drawn by [night-light.js](src/villa/night-light.js), a small WebGL shader without a library. It blends two pictures of the same frame along the path of the pointer. Without WebGL, or if one picture takes longer than 80 ms to draw, the page shows the plain pictures.
+
 ## Tests
 
 ```bash
@@ -96,4 +101,4 @@ The API tests use memory instead of MySQL. The comment at the top of [api.test.j
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://krrish41.github.io/Hotel-La-Villa/#/aboutus) and in [content.js](src/content.js).
+The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://krrish41.github.io/Hotel-La-Villa/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist: the picture by day comes from Google’s image generator, the one by night was calculated from it. The fonts Rozha One and Hind are under the SIL Open Font License.

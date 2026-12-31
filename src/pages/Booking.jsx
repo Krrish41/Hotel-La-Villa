@@ -22,15 +22,13 @@ function RoomRow({ room, stay, free }) {
       <div>
         <h2>{room.type}</h2>
         <p>{room.summary}</p>
-        {free !== undefined && <p className={free === 0 ? 'warning' : undefined}>{freeText(free)}</p>}
-      </div>
-      <div className="room-price">
+        {free !== undefined && <p>{freeText(free)}</p>}
         <p>
           <strong>{formatMoney(ROOM_RATES[room.type] * (nights ?? 1))}</strong>
           {stay ? ` for ${count(nights, 'night')}` : ' a night'}
         </p>
         {free !== 0 && (
-          <Link className="button quiet" to={`/rooms/${room.slug}${stay ? `?${createSearchParams(stay)}` : ''}`}>
+          <Link className="button" to={`/rooms/${room.slug}${stay ? `?${createSearchParams(stay)}` : ''}`}>
             {stay ? `Book ${room.type}` : `See ${room.type}`}
           </Link>
         )}

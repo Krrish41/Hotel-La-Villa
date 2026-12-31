@@ -11,12 +11,20 @@ export default function Amenity({ name }) {
   useTitle(title);
 
   return (
-    <div className="page">
-      <h1>{title}</h1>
-      <Photo photo={photo} className="wide-photo" style={{ objectPosition: focus }} />
-      <p>{text}</p>
-      {price && <p>{formatMoney(price)} per stay. You can add it when you book a room.</p>}
-      <Link to="/booking">See rooms</Link>
+    <div className="full-scene">
+      <Photo photo={photo} style={{ objectPosition: focus }} />
+      <div>
+        <h1 className="display">{title}</h1>
+        <p>{text}</p>
+        {price && (
+          <p>
+            <strong>{formatMoney(price)}</strong> per stay. You can add it when you book a room.
+          </p>
+        )}
+        <Link className="button" to="/booking">
+          See rooms
+        </Link>
+      </div>
     </div>
   );
 }

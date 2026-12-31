@@ -1,3 +1,6 @@
+import '@fontsource/hind/400.css';
+import '@fontsource/hind/600.css';
+import '@fontsource/rozha-one/400.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';

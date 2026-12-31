@@ -1,28 +1,38 @@
+/* Colours of the villa: plaster, sky, olive leaves, clay pots, night, lamps. */
 :root {
-  --page: #fffff0;
+  --page: #faf4e9;
   --surface: #ffffff;
-  --text: #352208;
-  --muted: #6b5638;
-  --line: #ddd2bd;
-  --brand: #352208;
-  --brand-text: #e1bb80;
-  --action: #7a4b0c;
-  --action-hover: #5f3a08;
+  --text: #131b38;
+  --muted: #545a70;
+  --line: #ded5c3;
+  --plaster: #efcb8c;
+  --sky: #1d5a99;
+  --olive: #566340;
+  --clay: #a94b2a;
+  --night: #0b1533;
+  --night-deep: #070d22;
+  --lamp: #ffc163;
+  --action: #1d5a99;
+  --action-hover: #12406f;
   --danger: #a3231a;
-  --bar: #948265;
+  --edge: #8d8676;
+  --ochre: #b5772f;
+  --menu: 112px;
   /* Every full-width bar starts at the same left edge as the text. */
-  --gutter: max(24px, calc((100% - 1072px) / 2));
+  --gutter: max(24px, calc((100% - 1200px) / 2));
   --size-small: 15px;
   --size-body: 17px;
-  --size-heading: 22px;
-  --size-title: 34px;
-  --size-hero: 48px;
+  --size-heading: 24px;
+  --size-row: clamp(32px, 3.6vw, 48px);
+  --size-title: clamp(46px, 6.4vw, 88px);
+  --size-display: clamp(54px, 9vw, 140px);
   --radius-card: 8px;
   --radius-control: 6px;
-  --serif: 'Century Schoolbook', 'Century Schoolbook L', Georgia, serif;
+  --serif: 'Rozha One', 'Bodoni MT', Didot, Georgia, serif;
+  --settle: cubic-bezier(0.16, 1, 0.3, 1);
   color: var(--text);
   background: var(--page);
-  font: var(--size-body) / 1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+  font: var(--size-body) / 1.5 Hind, system-ui, sans-serif;
 }
 
 * {
@@ -46,7 +56,8 @@ main {
 h1,
 h2 {
   font-family: var(--serif);
-  line-height: 1.15;
+  font-weight: 400;
+  line-height: 1.05;
   margin: 0;
   text-wrap: balance;
 }
@@ -57,6 +68,11 @@ h1 {
 
 h2 {
   font-size: var(--size-heading);
+}
+
+.display {
+  font: 400 var(--size-display) / 0.92 var(--serif);
+  letter-spacing: -0.01em;
 }
 
 p,
@@ -124,7 +140,7 @@ textarea {
   min-height: 46px;
   padding: 8px 10px;
   background: var(--surface);
-  border: 1px solid var(--bar);
+  border: 1px solid var(--edge);
   border-radius: var(--radius-control);
 }
 
@@ -174,6 +190,7 @@ legend {
   border: 1px solid var(--action);
   border-radius: var(--radius-control);
   cursor: pointer;
+  transition: transform 0.25s var(--settle);
 }
 
 .button:hover {
@@ -182,7 +199,7 @@ legend {
 }
 
 .button:active {
-  background: var(--brand);
+  transform: scale(0.97);
 }
 
 .button:disabled {
@@ -196,7 +213,7 @@ legend {
 }
 
 .button.quiet:hover {
-  background: #f3ead8;
+  background: #efe5d2;
 }
 
 .button.danger {
@@ -245,9 +262,32 @@ legend {
 
 /* Frame of the site */
 
+.site-top {
+  position: relative;
+  z-index: 2;
+  color: #fff6e2;
+}
+
+/* On the start page the sky goes on behind the header. */
+#root:has(.arrival) .site-top {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+#root:has(.arrival) .site-header {
+  background: none;
+}
+
+.site-top :focus-visible,
+.arrival :focus-visible,
+.extras :focus-visible,
+.full-scene :focus-visible {
+  outline-color: var(--lamp);
+}
+
 .demo-bar {
   padding: 0 var(--gutter);
-  background: var(--brand-text);
+  background: var(--night-deep);
   font-size: var(--size-small);
 }
 
@@ -258,17 +298,21 @@ legend {
 .demo-bar .link {
   min-height: 0;
   padding: 11px 0;
-  color: var(--text);
+  color: inherit;
+}
+
+.demo-bar dialog {
+  font-size: var(--size-body);
 }
 
 .site-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 4px 40px;
-  padding: 8px var(--gutter);
-  color: var(--brand-text);
-  background: var(--brand);
+  padding: 10px var(--gutter);
+  background: var(--night);
 }
 
 .site-header a {
@@ -276,18 +320,18 @@ legend {
   text-decoration: none;
 }
 
-.site-header :focus-visible {
-  outline-color: var(--brand-text);
+.menu-button {
+  display: none;
 }
 
 .wordmark {
-  font: 700 var(--size-heading) / 2 var(--serif);
+  font: 400 var(--size-heading) / 1.9 var(--serif);
 }
 
 .site-header nav {
   display: flex;
   flex-wrap: wrap;
-  margin-left: -10px;
+  margin-right: -10px;
 }
 
 .site-header nav a {
@@ -307,7 +351,7 @@ legend {
   align-items: center;
   gap: 0 24px;
   padding: 12px var(--gutter);
-  margin-top: 48px;
+  margin-top: 72px;
   color: var(--muted);
   border-top: 1px solid var(--line);
   font-size: var(--size-small);
@@ -321,13 +365,9 @@ legend {
   display: grid;
   gap: 20px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1248px;
   margin: 0 auto;
-  padding: 32px 24px 0;
-}
-
-.page.narrow > * {
-  max-width: 512px;
+  padding: 48px 24px 0;
 }
 
 .page > a,
@@ -353,34 +393,290 @@ legend {
   border-radius: var(--radius-card);
 }
 
-/* Start page */
+/* Start page: arrival at the villa, by day and by night */
 
-.hero {
-  position: relative;
-  display: grid;
-  align-items: end;
-  min-height: min(640px, 82vh);
+.arrival {
+  height: 270svh;
+  background: var(--night);
 }
 
-.hero > img {
+.arrival-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  touch-action: pan-y;
+}
+
+/* Always 16:9 and at least as large as the view. What is too high is cut from the sky and from the pool. */
+.scene {
+  --cut-share: 0.8;
+  --width: max(100cqw, 177.78cqh);
+  --height: calc(var(--width) * 0.5625);
+  --cut: min((var(--height) - 100cqh) * var(--cut-share), var(--height) * 0.14);
+  --roof: calc(100cqh - var(--height) * 0.602 + var(--cut));
+  position: absolute;
+  bottom: calc(var(--cut) * -1);
+  left: 50%;
+  width: var(--width);
+  aspect-ratio: 16 / 9;
+  margin-left: calc(var(--width) / -2);
+  transform-origin: 50% 77.5%;
+  will-change: transform;
+}
+
+.scene img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.scene canvas {
+  position: absolute;
+  left: calc(50% - 50cqw);
+  width: 100cqw;
+  height: 100%;
+  opacity: 0;
+}
+
+.scene canvas.lit {
+  opacity: 1;
+}
+
+.sky-title {
   position: absolute;
   inset: 0;
+  color: #fff6e2;
+  pointer-events: none;
+  mask: url('./villa/villa-sky.webp') 0 0 / 100% 100%;
+}
+
+/* The letters stand on the roof and end below the menu. */
+.sky-title h1 {
+  position: absolute;
+  right: 0;
+  bottom: calc(60.2% - 0.07em);
+  left: 0;
+  font-size: min(24cqw, (var(--roof) - var(--menu)) * 1.4);
+  line-height: 0.74;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.courtyard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.courtyard img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.hero-text {
-  position: relative;
+.courtyard p {
+  position: absolute;
+  inset: auto 0 0;
+  max-width: none;
+  padding: 120px var(--gutter) 40px;
+  color: #ffffff;
+  background: linear-gradient(transparent, rgb(7 13 34 / 80%));
+}
+
+.light-switch {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  min-height: 48px;
+  padding: 8px 20px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff6e2;
+  background: var(--night);
+  border: 1px solid var(--night);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.light-switch:hover {
+  background: #1a2a5c;
+}
+
+.inside .light-switch,
+.through .scene {
+  visibility: hidden;
+}
+
+.light-switch[aria-pressed='true'] {
+  color: var(--night);
+  background: var(--lamp);
+  border-color: var(--lamp);
+}
+
+.stay-bar {
   display: grid;
-  gap: 12px;
-  width: min(100%, calc(var(--gutter) + 700px));
-  padding: 28px 24px 28px var(--gutter);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
+  gap: 16px 48px;
+  align-items: center;
+  padding: 16px var(--gutter);
   background: var(--page);
 }
 
-.hero-text h1 {
-  font-size: var(--size-hero);
+.stay-bar strong,
+.room-scene strong,
+.full-scene strong,
+.split-text > p strong {
+  font-size: var(--size-heading);
+  line-height: 1;
+}
+
+/* One room after the other slides over the last one. */
+.room-scenes {
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.room-scene {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: 9fr 11fr;
+  height: 100svh;
+  min-height: 560px;
+  color: #ffffff;
+  background: var(--wall);
+}
+
+/* Each kind of room keeps its wall colour on every page. */
+:is(.room-scene, .room-row):nth-child(1) {
+  --wall: var(--plaster);
+  color: var(--text);
+}
+:is(.room-scene, .room-row):nth-child(2) {
+  --wall: var(--sky);
+}
+:is(.room-scene, .room-row):nth-child(3) {
+  --wall: var(--olive);
+}
+:is(.room-scene, .room-row):nth-child(4) {
+  --wall: var(--clay);
+}
+
+.room-scene > img {
+  order: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.room-scene:nth-child(even) {
+  grid-template-columns: 11fr 9fr;
+}
+
+.room-scene:nth-child(even) > img {
+  order: 0;
+}
+
+.room-scene > div {
+  display: grid;
+  gap: 16px;
+  align-content: end;
+  justify-items: start;
+  padding: 48px;
+}
+
+.room-scene h2 {
+  margin-bottom: 8px;
+}
+
+:is(.room-scene, .room-row) .button {
+  color: #ffffff;
+  background: var(--night);
+  border-color: var(--night);
+}
+
+:is(.room-scene, .room-row) .button:hover {
+  background: #1a2a5c;
+}
+
+.extras {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 100svh;
+  overflow: hidden;
+  color: #fff6e2;
+  background: var(--night);
+}
+
+.extras > img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 0.5s,
+    transform 1.6s var(--settle);
+}
+
+.extras > img.shown {
+  opacity: 1;
+  transform: none;
+}
+
+.extras > div {
+  position: relative;
+  padding: 160px var(--gutter) 48px;
+  background: linear-gradient(transparent, rgb(7 13 34 / 88%) 45%);
+}
+
+.extras ul {
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.extras li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+
+.extras a {
+  padding: 6px 0;
+  font-size: var(--size-title);
+  line-height: 1.05;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.5s var(--settle);
+}
+
+.extras a:hover,
+.extras a:focus-visible {
+  color: var(--lamp);
+  transform: translateX(0.2em);
+}
+
+.site-footer:is(main:has(.extras, .split, .full-scene) + *) {
+  margin-top: 0;
 }
 
 .stay-form {
@@ -388,6 +684,7 @@ legend {
   grid-template-columns: 1fr 1fr auto;
   align-items: end;
   gap: 12px;
+  width: 100%;
   max-width: 640px;
 }
 
@@ -430,31 +727,17 @@ td.number:not(:last-child) {
   padding-right: 20px;
 }
 
-.rates {
-  max-width: 760px;
-}
-
 /* The larger area to tap lies over the space of the cell, so the row keeps its height. */
-.rates a {
-  display: inline-block;
-  padding: 10px 0;
-  margin: -10px 0;
-}
-
 td > .link {
   margin: -10px 0;
   text-align: left;
-}
-
-.rates span {
-  display: block;
-  color: var(--muted);
 }
 
 /* Rooms */
 
 .room-list {
   display: grid;
+  gap: 24px;
   max-width: none;
   padding: 0;
   list-style: none;
@@ -462,63 +745,135 @@ td > .link {
 
 .room-row {
   display: grid;
-  grid-template-columns: 260px 1fr auto;
-  gap: 24px;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: 11fr 9fr;
+  overflow: hidden;
+  color: #ffffff;
+  background: var(--wall);
+  border-radius: var(--radius-card);
+}
+
+.room-row img {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  max-height: 460px;
+  object-fit: cover;
 }
 
 .room-row > div {
   display: grid;
-  gap: 6px;
-  align-content: start;
+  gap: 12px;
+  align-content: end;
+  justify-items: start;
+  padding: 36px;
 }
 
-.room-row img {
-  width: 260px;
-  height: 173px;
-  object-fit: cover;
-  border-radius: var(--radius-card);
+.room-row h2 {
+  margin-bottom: 8px;
+  font-size: var(--size-title);
 }
 
-.room-price {
-  justify-items: end;
-}
-
-.room-price .button {
-  min-width: 200px;
-}
-
-.room-price strong,
+.room-row strong,
 .total strong {
   font-size: var(--size-heading);
 }
 
-.room {
-  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
-  gap: 32px;
+/* A photo that fills half the window and stays, and the text beside it. */
+.split {
+  display: grid;
+  grid-template-columns: 11fr 9fr;
   align-items: start;
 }
 
-.room > div {
-  display: grid;
-  gap: 16px;
+.split-photo {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  color: #ffffff;
 }
 
-.room > div:last-child > .stay-form {
+.split-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.split-photo h1 {
+  position: absolute;
+  inset: auto 0 0;
+  /* The bars above push the photo down, so the title stands that much higher. */
+  padding: 160px 48px calc(var(--menu) + 32px) max(24px, calc((100vw - 1200px) / 2));
+  background: linear-gradient(transparent, rgb(7 13 34 / 62%) 40%, rgb(7 13 34 / 80%));
+}
+
+.split-text {
+  display: grid;
+  gap: 20px;
+  max-width: 620px;
+  padding: 48px 48px 64px;
+}
+
+.split-text > a,
+div.split-text > .button {
+  justify-self: start;
+}
+
+.split-text > a {
+  padding: 10px 0;
+}
+
+.split-text .stay-form {
   grid-template-columns: 1fr 1fr;
 }
 
-.room > div:last-child > .stay-form .button {
+.split-text .stay-form .button {
   grid-column: 1 / -1;
 }
 
-.room img,
-.wide-photo {
+/* One picture fills the window, the text lies on it. */
+.full-scene {
+  position: relative;
+  display: grid;
+  min-height: calc(100svh - var(--menu));
+  color: #fff6e2;
+  background: var(--night);
+}
+
+.full-scene > img {
+  position: absolute;
   width: 100%;
-  max-height: 480px;
+  height: 100%;
   object-fit: cover;
-  border-radius: var(--radius-card);
+}
+
+.full-scene > div {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  align-content: end;
+  justify-items: start;
+  padding: 200px var(--gutter) 48px;
+  background: linear-gradient(60deg, rgb(7 13 34 / 88%) 25%, transparent 65%);
+}
+
+.full-scene.night > div {
+  align-content: center;
+  padding-block: 48px;
+  background: linear-gradient(90deg, rgb(7 13 34 / 88%) 30%, transparent 75%);
+}
+
+.full-scene.night p,
+.full-scene.night .panel {
+  width: 100%;
+  max-width: 512px;
+}
+
+.full-scene.night .panel {
+  color: var(--text);
+}
+
+.full-scene.night p a {
+  color: var(--lamp);
 }
 
 .panel dl {
@@ -565,18 +920,76 @@ td > .link {
 
 /* Manager pages */
 
+.house {
+  display: grid;
+  gap: 24px;
+  padding: 32px;
+  color: #fff6e2;
+  background: linear-gradient(var(--night-deep), #1d2c5e);
+  border-radius: var(--radius-card);
+}
+
+.house h2 .display {
+  margin-right: 0.08em;
+  color: var(--lamp);
+}
+
+.house ul {
+  display: grid;
+  grid-template-columns: 10fr 4fr 4fr 2fr;
+  gap: 16px 0;
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.windows {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 14px 0;
+  justify-items: center;
+  padding: 22px 0 18px;
+  background: #3a3550;
+  border-top: 8px solid #57496a;
+  border-right: 1px solid #2b2843;
+}
+
+.windows span {
+  width: min(24px, 60%);
+  aspect-ratio: 3 / 5;
+  background: #141b38;
+  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+  box-shadow: 0 2px 0 #57496a;
+}
+
+.windows .lit {
+  background: linear-gradient(#ffe2a4, var(--lamp));
+  box-shadow:
+    0 2px 0 #8a6a55,
+    0 0 18px 3px rgb(255 178 74 / 55%);
+}
+
+.house li p {
+  display: grid;
+  padding: 12px 8px 0 0;
+}
+
 .admin-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 24px;
   padding: 0 var(--gutter);
-  background: #f3ead8;
+  background: #efe5d2;
 }
 
 .admin-nav a {
   padding: 10px 0;
   text-decoration: none;
+}
+
+.columns section:last-child {
+  grid-column: 1 / -1;
 }
 
 .admin-nav a.active {
@@ -637,7 +1050,7 @@ td > .link {
 .bars .bar span {
   display: block;
   height: 14px;
-  background: var(--bar);
+  background: var(--ochre);
   border-radius: 0 4px 4px 0;
 }
 
@@ -679,11 +1092,11 @@ dialog {
   background: var(--surface);
   border: 0;
   border-radius: var(--radius-card);
-  box-shadow: 0 12px 40px rgb(53 34 8 / 35%);
+  box-shadow: 0 12px 40px rgb(7 13 34 / 35%);
 }
 
 dialog::backdrop {
-  background: rgb(53 34 8 / 55%);
+  background: rgb(7 13 34 / 65%);
 }
 
 dialog,
@@ -696,19 +1109,126 @@ dialog form {
   display: grid;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    transition: none !important;
+  }
+
+  .arrival {
+    height: auto;
+  }
+
+  .arrival-stage {
+    position: static;
+    height: auto;
+  }
+
+  .view {
+    flex: none;
+    height: calc(100svh - 110px);
+  }
+}
+
+/* A phone on its side has no room for the walk and the bar with the dates in one view. */
+@media (max-height: 520px) {
+  .arrival {
+    height: auto;
+  }
+
+  .arrival-stage {
+    position: static;
+    height: auto;
+  }
+
+  .view {
+    flex: none;
+    height: max(100svh, 380px);
+  }
+}
+
+@media (max-width: 1040px) {
+  .stay-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .stay-form {
+    max-width: none;
+  }
+
+  /* High and narrow: the villa is a little larger than the view, so the sky keeps room for the letters. */
+  .scene {
+    --cut-share: 1;
+    --width: max(100cqw, 199cqh);
+  }
+}
+
 @media (max-width: 760px) {
   :root {
     --gutter: 16px;
-    --size-title: 28px;
-    --size-hero: 34px;
+    --menu: 160px;
   }
 
   .demo-bar {
     padding-top: 8px;
   }
 
-  .page,
-  .hero-text {
+  .menu-button {
+    display: block;
+    min-width: 72px;
+    min-height: 44px;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    background: none;
+    border: 1px solid;
+    border-radius: var(--radius-control);
+  }
+
+  .site-header nav {
+    display: none;
+  }
+
+  .site-header nav.open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex-basis: 100%;
+    margin: 0 -10px;
+  }
+
+  #root:has(.arrival) .site-header:has(nav.open) {
+    background: var(--night);
+  }
+
+  .light-switch {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .courtyard p {
+    padding-bottom: 28px;
+  }
+
+  .room-scene,
+  .room-scene:nth-child(even) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .room-scene > img,
+  .room-scene:nth-child(even) > img {
+    order: 0;
+  }
+
+  .room-scene > div {
+    gap: 10px;
+    padding: 20px 16px 24px;
+  }
+
+  .page {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -725,23 +1245,58 @@ dialog form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .room,
+  .split,
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .room-row {
-    grid-template-columns: 1fr;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .room-row img {
-    width: 100%;
-    height: 200px;
+    height: 240px;
+    min-height: 0;
   }
 
-  .room-price {
-    justify-items: start;
+  .room-row > div {
+    padding: 20px 16px 24px;
+  }
+
+  .full-scene > div {
+    padding-top: 120px;
+    background: linear-gradient(transparent, rgb(7 13 34 / 88%) 45%);
+  }
+
+  .full-scene.night > div {
+    background: linear-gradient(rgb(7 13 34 / 85%) 60%, transparent);
+  }
+
+  .split-photo {
+    position: relative;
+    height: 56svh;
+  }
+
+  .split-photo h1 {
+    padding: 100px 16px 20px;
+  }
+
+  .split-text {
+    padding: 24px 16px 40px;
+  }
+
+  .house {
+    padding: 20px 16px;
+    margin: 0 -16px;
+    border-radius: 0;
+  }
+
+  .house ul {
+    grid-template-columns: 4fr 4fr 2fr;
+  }
+
+  .house li:first-child {
+    grid-column: 1 / -1;
   }
 
   .admin-nav span {

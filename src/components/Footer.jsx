@@ -5,7 +5,7 @@ export default function Footer() {
     <footer className="site-footer">
       <span>Hotel La Villa</span>
       <a href="https://github.com/Krrish41/Hotel-La-Villa">Source code</a>
-      <Link to="/aboutus">Photo credits</Link>
+      <Link to="/aboutus">Picture credits</Link>
     </footer>
   );
 }

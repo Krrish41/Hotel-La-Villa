@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { request } from '../api.js';
+import Photo from '../components/Photo.jsx';
+import { PHOTOS } from '../content.js';
 import { useTitle } from '../useTitle.js';
 
 const WORDS = ['Bad', 'Poor', 'Fair', 'Good', 'Very good'];
@@ -38,42 +40,43 @@ export default function Feedback() {
     }
   };
 
-  if (sent) {
-    return (
-      <div className="page narrow">
-        <h1>Thank you</h1>
-        <p role="status">Your feedback is saved. The manager sees it on the Ratings page.</p>
-        <button type="button" className="button quiet" onClick={() => setSent(false)}>
-          Write another one
-        </button>
-      </div>
-    );
-  }
   return (
-    <div className="page narrow">
-      <h1>How was your stay?</h1>
-      <form className="panel" onSubmit={send}>
-        <label>
-          Name
-          <input name="name" required maxLength={120} autoComplete="name" />
-        </label>
-        <label>
-          Email
-          <input name="email" type="email" required maxLength={255} autoComplete="email" />
-        </label>
-        <Rating name="amenitiesRating" legend="Spa, gym, breakfast and transfer" />
-        <Rating name="hospitalityRating" legend="Staff and service" />
-        <label>
-          Comment (optional)
-          <textarea name="comments" rows={4} maxLength={2000} />
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="button">Send feedback</button>
-      </form>
+    <div className="split">
+      <div className="split-photo">
+        <Photo photo={PHOTOS.courtyard} />
+        <h1 className="display">{sent ? 'Thank you' : 'How was your stay?'}</h1>
+      </div>
+      {sent ? (
+        <div className="split-text">
+          <p role="status">Your feedback is saved. The manager sees it on the Ratings page.</p>
+          <button type="button" className="button quiet" onClick={() => setSent(false)}>
+            Write another one
+          </button>
+        </div>
+      ) : (
+        <form className="split-text" onSubmit={send}>
+          <label>
+            Name
+            <input name="name" required maxLength={120} autoComplete="name" />
+          </label>
+          <label>
+            Email
+            <input name="email" type="email" required maxLength={255} autoComplete="email" />
+          </label>
+          <Rating name="amenitiesRating" legend="Spa, gym, breakfast and transfer" />
+          <Rating name="hospitalityRating" legend="Staff and service" />
+          <label>
+            Comment (optional)
+            <textarea name="comments" rows={4} maxLength={2000} />
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="button">Send feedback</button>
+        </form>
+      )}
     </div>
   );
 }

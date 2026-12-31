@@ -26,8 +26,10 @@ function Site() {
 
   return (
     <>
-      {DEMO_MODE && <DemoBar />}
-      <Header />
+      <div className="site-top">
+        {DEMO_MODE && <DemoBar />}
+        <Header key={pathname} />
+      </div>
       <main>
         <Outlet />
       </main>

@@ -74,6 +74,55 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
   await expect(page.getByText('No booking matches these filters.')).toBeVisible();
 });
 
+test('a room booked for tonight lights one more window in the manager’s house', async ({ page }) => {
+  await logIn(page);
+  const lit = page.locator('.house .lit');
+  await expect(lit.first()).toBeVisible();
+  const before = await lit.count();
+  await expect(page.getByRole('heading', { name: `${before} of 100 rooms are taken tonight` })).toBeVisible();
+  await book(page, { name: uniqueName('Late Guest'), slug: 'single-bed', from: 0, nights: 1 });
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+  await page.goto('#/dashboard');
+  await expect(page.getByRole('heading', { name: `${before + 1} of 100 rooms are taken tonight` })).toBeVisible();
+  await expect(lit).toHaveCount(before + 1);
+});
+
+test('the night on the start page is switched on and off with the keyboard', async ({ page }) => {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('');
+    await page.reload();
+    await page.getByRole('button', { name: 'Let it be night' }).press('Enter');
+    const day = page.getByRole('button', { name: 'Back to day' });
+    await expect(day).toHaveAttribute('aria-pressed', 'true');
+    await day.press('Enter');
+    await expect(page.getByRole('button', { name: 'Let it be night' })).toBeFocused();
+  }
+});
+
+test('scrolling leads through the gate, and with reduced motion the villa stands still', async ({ page }) => {
+  await page.goto('');
+  const courtyard = page.getByText('100 rooms around a courtyard');
+  await expect(courtyard).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.65));
+  await expect(courtyard).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.65));
+  await expect(page.getByRole('heading', { name: 'Single Bed' })).toBeVisible();
+  await expect(courtyard).toBeHidden();
+});
+
+test('the menu of a small screen opens, leads to a page and closes', async ({ page }, { project }) => {
+  test.skip(project.name !== 'phone', 'The pages are always in view on a computer.');
+  await page.goto('');
+  await expect(page.getByRole('link', { name: 'Feedback' })).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('link', { name: 'Feedback' }).click();
+  await expect(page.getByRole('heading', { name: 'How was your stay?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
+});
+
 test('a sold-out room says so and can’t be booked', async ({ page }, { project }) => {
   // Each project gets its own nights, because both may share one server.
   const from = (project.name === 'phone' ? 200 : 100) + Math.floor(Math.random() * 90);

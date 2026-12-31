@@ -3,6 +3,7 @@ import { ROOM_CAPACITY } from '../../backend/pricing.js';
 import { DEMO_MODE, useApi } from '../api.js';
 import { count, formatDay, formatMoney, formatMonth } from '../format.js';
 import { useTitle } from '../useTitle.js';
+import HouseTonight from './HouseTonight.jsx';
 import Loaded from './Loaded.jsx';
 
 const REFRESH_MS = 10000;
@@ -24,40 +25,6 @@ function GuestList({ title, guests, filter, linkText, empty }) {
         ))}
       </ul>
       {guests.length > 0 && <Link to={`/userdetails?${filter}`}>{linkText}</Link>}
-    </section>
-  );
-}
-
-function RoomsTonight({ byType, roomsAvailable, staffAvailable }) {
-  return (
-    <section>
-      <h2>Rooms tonight</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Room</th>
-            <th scope="col" className="number">Taken</th>
-            <th scope="col" className="number">Free</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(ROOM_CAPACITY).map(([type, rooms]) => (
-            <tr key={type}>
-              <td>{type}</td>
-              <td className="number">{rooms - byType[type]}</td>
-              <td className="number">{byType[type]}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">All rooms</th>
-            <td className="number">{ALL_ROOMS - roomsAvailable}</td>
-            <td className="number">{roomsAvailable}</td>
-          </tr>
-        </tfoot>
-      </table>
-      <p>{staffAvailable} of 200 staff are not assigned to a room. Two are planned for each room taken.</p>
     </section>
   );
 }
@@ -112,14 +79,22 @@ export default function Dashboard() {
         {({ today, arriving, leaving, availability, weekly, days, months, nights, sampleBookings }) => (
           <>
             {sampleBookings > 0 && <SampleNote bookings={sampleBookings} />}
+            <HouseTonight {...availability} />
             <div className="columns">
-              <GuestList title="Arriving" guests={arriving} filter={`checkIn=${today}`} linkText="See who arrives" empty="Nobody arrives today." />
-              <GuestList title="Leaving" guests={leaving} filter={`checkOut=${today}`} linkText="See who leaves" empty="Nobody leaves today." />
-              <RoomsTonight {...availability} />
-              <Bars title="Income by month" rows={moneyRows(months, (m) => formatMonth(m.month))}>
-                By the day of booking. This month so far: {formatMoney(months.at(-1).rooms)} for rooms and{' '}
-                {formatMoney(months.at(-1).amenities)} for amenities.
-              </Bars>
+              <GuestList
+                title="Arriving"
+                guests={arriving}
+                filter={`checkIn=${today}`}
+                linkText="See who arrives"
+                empty="Nobody arrives today."
+              />
+              <GuestList
+                title="Leaving"
+                guests={leaving}
+                filter={`checkOut=${today}`}
+                linkText="See who leaves"
+                empty="Nobody leaves today."
+              />
               <Bars
                 title="Rooms taken, next 7 nights"
                 highest={ALL_ROOMS}
@@ -130,6 +105,10 @@ export default function Dashboard() {
               <Bars title="Income of the last 7 days" rows={moneyRows(days, (d) => formatDay(d.date))}>
                 Together <strong>{formatMoney(weekly.totalSales)}</strong>: {formatMoney(weekly.roomSales)} for rooms and{' '}
                 {formatMoney(weekly.amenitiesSales)} for amenities.
+              </Bars>
+              <Bars title="Income by month" rows={moneyRows(months, (m) => formatMonth(m.month))}>
+                By the day of booking. This month so far: {formatMoney(months.at(-1).rooms)} for rooms and{' '}
+                {formatMoney(months.at(-1).amenities)} for amenities.
               </Bars>
             </div>
           </>

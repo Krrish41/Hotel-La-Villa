@@ -18,11 +18,12 @@ export default function About() {
           : 'Bookings and feedback are stored in the MySQL database of this server.'}
       </p>
 
-      <h2>Photo credits</h2>
+      <h2>Picture credits</h2>
       <p>
-        The photos show other places. They come from Wikimedia Commons and were made smaller. The one on the start page is also
-        used, cropped, as the preview picture of links.
+        The villa on the start page doesn’t exist. The picture by day was made with Google’s image generator. The one by night was
+        calculated from it, with lights, stars and reflections added.
       </p>
+      <p>The photos show other places. They come from Wikimedia Commons and were made smaller.</p>
       <ul className="credits">
         {Object.values(PHOTOS).map((photo) => (
           <li key={photo.src}>
