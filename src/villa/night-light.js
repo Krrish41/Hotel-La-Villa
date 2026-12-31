@@ -54,6 +54,7 @@ void main() {
 
 const TRAIL = { width: 256, height: 144 };
 const TOO_SLOW = 80; // milliseconds for one picture
+const TICK = 1000 / 60; // the speeds below are per tick, so they are the same on every screen
 
 function compile(gl, type, source) {
   const shader = gl.createShader(type);
@@ -101,7 +102,8 @@ export function createNightLight(canvas, dayImage, nightImage) {
   let reach = 0;
   let last = null; // where the brush was, null if it is lifted
   let next = null;
-  let ink = 0; // frames until the trail has faded away
+  let ink = 0; // ticks until the trail has faded away
+  let drawn = 0; // time of the last picture
 
   const stamp = (x, y) => {
     const r = TRAIL.height * 0.27;
@@ -112,8 +114,8 @@ export function createNightLight(canvas, dayImage, nightImage) {
     brush.fillStyle = spot;
     brush.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
-  const paint = () => {
-    brush.fillStyle = 'rgba(0, 0, 0, 0.045)';
+  const paint = (ticks) => {
+    brush.fillStyle = `rgba(0, 0, 0, ${1 - 0.955 ** ticks})`;
     brush.fillRect(0, 0, TRAIL.width, TRAIL.height);
     if (next) {
       const from = last ?? next;
@@ -122,7 +124,7 @@ export function createNightLight(canvas, dayImage, nightImage) {
       last = next;
       ink = 130;
     }
-    ink--;
+    ink -= ticks;
     upload(2, trail, false);
   };
 
@@ -130,9 +132,13 @@ export function createNightLight(canvas, dayImage, nightImage) {
     frame = requestAnimationFrame(draw);
     // Behind the courtyard nobody sees the villa.
     if (canvas.checkVisibility?.({ visibilityProperty: true }) === false) return;
+    // A screen with 120 pictures a second or more gets every second one.
+    if (now - drawn < TICK * 0.7) return;
+    const ticks = Math.min(4, (now - drawn) / TICK);
+    drawn = now;
     const goal = isNight ? 2.6 : 0;
-    reach += Math.sign(goal - reach) * Math.min(Math.abs(goal - reach), 0.026);
-    if (ink > 0) paint();
+    reach += Math.sign(goal - reach) * Math.min(Math.abs(goal - reach), 0.026 * ticks);
+    if (ink > 0) paint(ticks);
     gl.uniform1f(uniform.time, now / 1000);
     gl.uniform1f(uniform.reach, reach);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
