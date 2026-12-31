@@ -14,6 +14,9 @@ import {
 
 const STAFF = 200;
 const STAFF_PER_ROOM = 2;
+const DAYS_SHOWN = 7;
+const NIGHTS_SHOWN = 7;
+const MONTHS_SHOWN = 6;
 const MAX_PRICE = 99999999.99; // DECIMAL(10,2) in schema.sql
 
 export class RequestError extends Error {
@@ -106,6 +109,14 @@ const soldOut = (roomType) => refuse(`No ${roomType} room is free on every night
 const amenityIncome = (bookings) =>
   bookings.reduce((sum, b) => sum + b.amenities.reduce((s, id) => s + amenityPrice(id), 0), 0);
 
+function income(bookings) {
+  const total = bookings.reduce((sum, b) => sum + b.total_price, 0);
+  const amenities = Math.min(amenityIncome(bookings), total);
+  return { total, rooms: total - amenities, amenities };
+}
+
+const guestAndRoom = ({ id, customer_name, room_type }) => ({ id, customer_name, room_type });
+
 // `clock` returns the current time as a Date. Tests pass a fixed one.
 export function createRoutes({ store, clock = () => new Date() }) {
   const today = () => formatDate(clock());
@@ -193,13 +204,24 @@ export function createRoutes({ store, clock = () => new Date() }) {
   }
 
   async function stats() {
-    const tomorrow = formatDate(addDays(clock(), 1));
-    const [week, tonight] = await Promise.all([
-      store.bookingsSince(formatDateTime(addDays(clock(), -7))),
-      store.staysBetween(today(), tomorrow),
+    const now = clock();
+    const days = Array.from({ length: DAYS_SHOWN }, (_, i) => formatDate(addDays(now, i - DAYS_SHOWN + 1)));
+    const nights = Array.from({ length: NIGHTS_SHOWN }, (_, i) => formatDate(addDays(now, i)));
+    const months = Array.from({ length: MONTHS_SHOWN }, (_, i) =>
+      formatDate(new Date(now.getFullYear(), now.getMonth() - MONTHS_SHOWN + 1 + i, 1)).slice(0, 7)
+    );
+    const [sales, stays, arriving, leaving, sampleBookings] = await Promise.all([
+      store.bookingsSince(`${months[0]}-01 00:00:00`),
+      store.staysBetween(today(), formatDate(addDays(now, NIGHTS_SHOWN))),
+      store.searchBookings({ checkIn: today() }),
+      store.searchBookings({ checkOut: today() }),
+      store.countSampleBookings(),
     ]);
-    const totalSales = week.reduce((sum, b) => sum + b.total_price, 0);
-    const amenitiesSales = Math.min(amenityIncome(week), totalSales);
+    const bookedIn = (start) => sales.filter((b) => b.booking_date.startsWith(start));
+    const staysOn = (night) => stays.filter((s) => s.check_in_date <= night && s.check_out_date > night);
+
+    const week = income(days.flatMap(bookedIn));
+    const tonight = staysOn(today());
     const byType = Object.fromEntries(
       Object.entries(ROOM_CAPACITY).map(([type, rooms]) => [
         type,
@@ -209,12 +231,19 @@ export function createRoutes({ store, clock = () => new Date() }) {
     return {
       status: 200,
       body: {
-        weekly: { totalSales, amenitiesSales, roomSales: totalSales - amenitiesSales },
+        today: today(),
+        weekly: { totalSales: week.total, amenitiesSales: week.amenities, roomSales: week.rooms },
+        days: days.map((date) => ({ date, ...income(bookedIn(date)) })),
+        months: months.map((month) => ({ month, ...income(bookedIn(month)) })),
+        nights: nights.map((date) => ({ date, taken: staysOn(date).length })),
+        arriving: arriving.map(guestAndRoom),
+        leaving: leaving.map(guestAndRoom),
         availability: {
           roomsAvailable: Object.values(byType).reduce((a, b) => a + b, 0),
           staffAvailable: Math.max(STAFF - tonight.length * STAFF_PER_ROOM, 0),
           byType,
         },
+        sampleBookings,
       },
     };
   }

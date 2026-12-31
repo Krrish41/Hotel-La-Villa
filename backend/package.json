@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "sample-data": "node reset-sample-data.js",
     "test": "node --test"
   },
   "license": "MIT",

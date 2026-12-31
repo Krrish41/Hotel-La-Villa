@@ -119,7 +119,7 @@ export function createMysqlStore(pool) {
     },
 
     async bookingsSince(time) {
-      const [rows] = await pool.execute('SELECT total_price, amenities FROM bookings WHERE booking_date >= ?', [time]);
+      const [rows] = await pool.execute('SELECT total_price, amenities, booking_date FROM bookings WHERE booking_date >= ?', [time]);
       return rows;
     },
 
@@ -137,6 +137,41 @@ export function createMysqlStore(pool) {
          FROM feedback ORDER BY submitted_at DESC, id DESC`
       );
       return rows;
+    },
+
+    async isEmpty() {
+      const [[{ used }]] = await pool.query('SELECT EXISTS(SELECT 1 FROM bookings) OR EXISTS(SELECT 1 FROM feedback) AS used');
+      return !used;
+    },
+
+    async countSampleBookings() {
+      const [[{ rows }]] = await pool.query('SELECT COUNT(*) AS `rows` FROM bookings WHERE is_sample');
+      return rows;
+    },
+
+    // Deletes the old sample rows and writes what `create(ownStays)` returns. Other rows stay as they are.
+    async replaceSampleData(create) {
+      return transaction(async (db) => {
+        await db.query('SELECT name FROM room_types FOR UPDATE');
+        await db.query('DELETE FROM bookings WHERE is_sample');
+        await db.query('DELETE FROM feedback WHERE is_sample');
+        const [ownStays] = await db.query('SELECT room_type, check_in_date, check_out_date FROM bookings');
+        const data = create(ownStays);
+        await db.query(
+          `INSERT INTO bookings
+           (customer_name, customer_email, customer_phone, room_type, check_in_date, check_out_date, total_price, amenities, booking_date, is_sample)
+           VALUES ?`,
+          [data.bookings.map((b) => [
+            b.customer_name, b.customer_email, b.customer_phone, b.room_type, b.check_in_date, b.check_out_date,
+            b.total_price, JSON.stringify(b.amenities), b.booking_date, true,
+          ])]
+        );
+        await db.query(
+          'INSERT INTO feedback (name, email, amenities_rating, hospitality_rating, comments, submitted_at, is_sample) VALUES ?',
+          [data.feedback.map((f) => [f.name, f.email, f.amenities_rating, f.hospitality_rating, f.comments, f.submitted_at, true])]
+        );
+        return data;
+      });
     },
 
     async close() {

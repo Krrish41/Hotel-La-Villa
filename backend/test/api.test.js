@@ -4,7 +4,9 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { DEMO_ADMIN, loadConfig } from '../config.js';
+import { ROOM_CAPACITY, busiestNight } from '../pricing.js';
+import { createSampleData } from '../sample-data.js';
 import { createMemoryStore } from '../store.memory.js';
 import { createMysqlStore, createPool } from '../store.mysql.js';
 
@@ -360,12 +362,26 @@ describe('dashboard numbers', () => {
 
   it('add up the sales of the last 7 days', async () => {
     const guest = { name: 'Old', email: 'old@example.com', phone: '9876543210', roomType: 'Single Bed', checkIn: '2027-03-01', checkOut: '2027-03-02', amenities: [], total: 3000 };
-    await store.insertBooking({ ...guest, bookedAt: '2027-03-03 11:59:59' });
-    await store.insertBooking({ ...guest, bookedAt: '2027-03-03 12:00:00' });
+    await store.insertBooking({ ...guest, bookedAt: '2027-03-03 23:59:59' });
+    await store.insertBooking({ ...guest, bookedAt: '2027-03-04 00:00:00' });
     await book({ amenities: [1, 2] });
 
-    const { weekly } = (await call('GET', '/api/admin/stats', { token: admin })).body;
+    const { weekly, days, months } = (await call('GET', '/api/admin/stats', { token: admin })).body;
     assert.deepEqual(weekly, { totalSales: 20300, amenitiesSales: 2300, roomSales: 18000 });
+    assert.deepEqual([days.length, days[0].date, days[0].total, days[6].total], [7, '2027-03-04', 3000, 17300]);
+    assert.deepEqual([months.length, months[0].month, months[5].month, months[5].total], [6, '2026-10', '2027-03', 23300]);
+  });
+
+  it('list who arrives and leaves today, and the rooms taken on the next 7 nights', async () => {
+    const arriving = (await book({ checkIn: '2027-03-10', checkOut: '2027-03-12' })).body.id;
+    const leaving = (await book({ checkIn: '2027-03-09', checkOut: '2027-03-10' })).body.id;
+
+    const { body } = await call('GET', '/api/admin/stats', { token: admin });
+    assert.deepEqual(body.arriving, [{ id: arriving, customer_name: 'Zoë Fernandes', room_type: 'Double Bed' }]);
+    assert.deepEqual(body.leaving.map((b) => b.id), [leaving]);
+    assert.deepEqual(body.nights.map((n) => n.taken), [1, 1, ...Array(5).fill(0)]);
+    assert.equal(body.nights[6].date, '2027-03-16');
+    assert.equal(body.sampleBookings, 0);
   });
 
   it('show what each amenity earned and who booked it', async () => {
@@ -378,6 +394,48 @@ describe('dashboard numbers', () => {
     assert.deepEqual(rows, [
       { id, customer_name: 'Zoë Fernandes', booking_date: '2027-03-10', check_in_date: '2027-03-20', check_out_date: '2027-03-23', amenity_cost: 2000 },
     ]);
+  });
+});
+
+describe('sample data', () => {
+  const nights = Object.entries(ROOM_CAPACITY);
+
+  it('is the same on every reset and ends today, at any time of the year', () => {
+    for (const now of [NOW, new Date(2027, 0, 1, 0, 0), new Date(2028, 1, 29, 23, 59), new Date(2027, 7, 31, 8, 0)]) {
+      const { bookings: rows, feedback } = createSampleData(now);
+      assert.deepEqual(createSampleData(now).bookings, rows);
+      const times = rows.map((b) => b.booking_date);
+      assert.ok(times.at(-1).startsWith(createSampleData(now).bookings.at(-1).booking_date.slice(0, 10)));
+      assert.ok(new Date(times.at(-1)) <= now, `${times.at(-1)} lies after ${now}`);
+      assert.equal(new Set(times.map((t) => t.slice(0, 7))).size, 6, 'a month without bookings');
+      assert.ok(feedback.length > 20 && feedback.every((f) => new Date(f.submitted_at) <= now));
+      for (const [type, rooms] of nights) {
+        assert.ok(busiestNight(rows.filter((b) => b.room_type === type)) <= rooms, `${type} is overbooked`);
+      }
+    }
+  });
+
+  it('leaves room for bookings that are already there', () => {
+    const own = Array.from({ length: 10 }, () => ({ room_type: 'Four Bed Suite', check_in_date: '2027-03-10', check_out_date: '2027-03-30' }));
+    const { bookings: rows } = createSampleData(NOW, own);
+    const clash = rows.filter((b) => b.room_type === 'Four Bed Suite' && b.check_in_date < '2027-03-30' && b.check_out_date > '2027-03-10');
+    assert.deepEqual(clash, []);
+  });
+
+  it('can be put back without touching other bookings', { skip: !useMysql && 'needs MySQL' }, async () => {
+    assert.equal(await store.isEmpty(), true);
+    const own = (await book()).body.id;
+    assert.equal(await store.isEmpty(), false);
+
+    const { bookings: rows } = await store.replaceSampleData((stays) => createSampleData(NOW, stays));
+    const [first] = (await bookings()).filter((b) => b.id !== own);
+    await edit(first.id, { customer_name: 'Changed' });
+    await store.replaceSampleData((stays) => createSampleData(NOW, stays));
+
+    const all = await bookings();
+    assert.equal(all.length, rows.length + 1);
+    assert.ok(all.some((b) => b.id === own) && !all.some((b) => b.customer_name === 'Changed'));
+    assert.equal(await store.countSampleBookings(), rows.length);
   });
 });
 
@@ -427,5 +485,18 @@ describe('server', () => {
     assert.throws(() => loadConfig({}), /JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD/);
     assert.throws(() => loadConfig({ ...ENV, NODE_ENV: 'production', ADMIN_PASSWORD: 'replace_with_a_strong_password' }), /ADMIN_PASSWORD/);
     assert.throws(() => loadConfig({ ...ENV, NODE_ENV: 'production', JWT_SECRET: 'short' }), /32/);
+    assert.throws(() => loadConfig({ ...ENV, NODE_ENV: 'production', ADMIN_PASSWORD: DEMO_ADMIN.password }), /demo password is public/);
+  });
+
+  it('is open to this computer only, except in production', () => {
+    assert.equal(loadConfig(ENV).host, '127.0.0.1');
+    assert.equal(loadConfig({ ...ENV, NODE_ENV: 'production' }).host, '0.0.0.0');
+  });
+
+  it('encrypts the way to a database on another computer', () => {
+    assert.equal(loadConfig(ENV).db.ssl, undefined);
+    assert.deepEqual(loadConfig({ ...ENV, DB_HOST: 'db.example.com' }).db.ssl, {});
+    assert.equal(loadConfig({ ...ENV, DB_HOST: 'db.example.com' }).db.allowPublicKeyRetrieval, undefined);
+    assert.equal(loadConfig({ ...ENV, DB_HOST: 'db', DB_TLS: 'off' }).db.ssl, undefined);
   });
 });

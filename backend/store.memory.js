@@ -4,7 +4,17 @@ import { freeRooms, isDifferentStay } from './pricing.js';
 
 export const emptyData = () => ({ nextBookingId: 1, nextFeedbackId: 1, bookings: [], feedback: [] });
 
+const asSample = (row, i) => ({ id: i + 1, ...row, is_sample: true });
+
+export const withSampleRows = ({ bookings, feedback }) => ({
+  nextBookingId: bookings.length + 1,
+  nextFeedbackId: feedback.length + 1,
+  bookings: bookings.map(asSample),
+  feedback: feedback.map(asSample),
+});
+
 const newestFirst = (key) => (a, b) => b[key].localeCompare(a[key]) || b.id - a.id;
+const withoutMark = ({ is_sample, ...row }) => row;
 const contains = (text, part) => text.toLowerCase().includes(part.toLowerCase());
 
 export function createMemoryStore({ kind = 'memory', read, write } = {}) {
@@ -62,7 +72,8 @@ export function createMemoryStore({ kind = 'memory', read, write } = {}) {
             (!f.bookingDate || b.booking_date.startsWith(f.bookingDate)) &&
             (!f.amenity || b.amenities.includes(f.amenity))
         )
-        .sort(newestFirst('booking_date'));
+        .sort(newestFirst('booking_date'))
+        .map(withoutMark);
     },
 
     async updateBooking(id, revise) {
@@ -106,7 +117,11 @@ export function createMemoryStore({ kind = 'memory', read, write } = {}) {
     },
 
     async listFeedback() {
-      return [...load().feedback].sort(newestFirst('submitted_at'));
+      return [...load().feedback].sort(newestFirst('submitted_at')).map(withoutMark);
+    },
+
+    async countSampleBookings() {
+      return load().bookings.filter((b) => b.is_sample).length;
     },
 
     async close() {},

@@ -1,4 +1,4 @@
--- Hotel La Villa, MySQL 8. Safe to run again on an existing database.
+-- Hotel La Villa, MySQL 8. Creates what is missing and leaves existing tables as they are.
 -- Usage:  mysql -u root -p < backend/schema.sql
 -- (docker-compose.yml mounts this file so it runs automatically on first start.)
 
@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_price     DECIMAL(10,2) NOT NULL,           -- INR, computed by the server
   amenities       JSON          NOT NULL,           -- array of amenity ids, e.g. [1,3] (1 Spa, 2 Gym, 3 Breakfast, 4 Airport Transfer)
   booking_date    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  is_sample       BOOLEAN       NOT NULL DEFAULT FALSE, -- written by sample-data.js
   PRIMARY KEY (id),
   KEY idx_bookings_room_dates (room_type, check_in_date, check_out_date),
   KEY idx_bookings_booking_date (booking_date),
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS feedback (
   hospitality_rating  TINYINT UNSIGNED NOT NULL,    -- 1-5
   comments            TEXT NULL,
   submitted_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  is_sample           BOOLEAN  NOT NULL DEFAULT FALSE,
   PRIMARY KEY (id),
   KEY idx_feedback_submitted_at (submitted_at),
   CONSTRAINT chk_feedback_ratings CHECK (amenities_rating BETWEEN 1 AND 5 AND hospitality_rating BETWEEN 1 AND 5)
