@@ -1,7 +1,8 @@
-// Number of nights between router-state check-in / check-out dates ('YYYY-MM-DD'). Minimum 1.
-export function nightsFromState(state) {
-  const { checkIn, checkOut } = state || {};
-  if (!checkIn || !checkOut) return 1;
-  const n = Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86400000);
-  return Number.isFinite(n) && n >= 1 ? n : 1;
+import { parseDate } from '../backend/dates.js';
+
+// The stay in the address (?checkIn=2027-03-20&checkOut=2027-03-23), or null if it is missing or impossible.
+export function readStay(searchParams) {
+  const checkIn = parseDate(searchParams.get('checkIn'));
+  const checkOut = parseDate(searchParams.get('checkOut'));
+  return checkIn && checkOut && checkIn < checkOut ? { checkIn, checkOut } : null;
 }

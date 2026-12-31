@@ -5,9 +5,11 @@ node_modules/
 
 # testing
 /coverage
+/test-results
+/playwright-report
 
 # production
-/build
+/dist
 
 # secrets / env (use backend/.env.example as a template)
 .env
