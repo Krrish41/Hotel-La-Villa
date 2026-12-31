@@ -94,7 +94,7 @@ function SampleNote({ bookings }) {
       {!DEMO_MODE && (
         <>
           {' '}
-          <code>npm run sample-data</code> in the backend folder puts it back.
+          <code>npm run sample-data</code> puts it back, as the README describes.
         </>
       )}
     </p>
