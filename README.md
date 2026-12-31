@@ -1,126 +1,99 @@
 # Hotel La Villa
 
-A full-stack hotel booking and management system built with React, Node.js, Express and MySQL.
+A booking site for a made-up hotel, with a dashboard for its manager. Guests pick dates, see which rooms are free and book one. The manager sees who arrives, what is taken and what came in, and can change or delete bookings. It is a student project built with React, Express and MySQL.
 
-**Live demo:** https://krrish41.github.io/Hotel-La-Villa/
+**Try it:** https://krrish41.github.io/Hotel-La-Villa/
 
-> **The hosted site runs in DEMO MODE.** GitHub Pages can only serve static files, so there is no server or
-> database behind it. In demo mode the app serves the same API endpoints *inside your browser* and keeps all
-> data (bookings, feedback, admin edits) in your browser's `localStorage`, seeded with sample bookings so the
-> admin dashboard has something to show. A small banner ("Demo mode: data is stored in your browser") is
-> shown on every page. Demo admin credentials are displayed on the `/login` page.
-> The real Express + MySQL server runs locally or in Docker only (see below).
+The hosted version is a demo without a server. It runs the same booking rules in your browser and keeps everything there, so nobody else sees what you book. To open the manager pages, click **Manager** and log in with `demo.manager@example.com` and `demo-admin-123`.
 
-Guests can browse rooms, search by stay dates, add amenities, book and leave feedback. A manager logs in to a
-protected dashboard to monitor weekly sales, room availability, amenity revenue and guest feedback, and to
-search, edit, delete and export bookings.
+![Manager page with arrivals, departures, rooms taken tonight and bars for the income of six months](docs/manager-today.png)
 
-## Repository layout
+## What it does
 
-| Path | What it is |
-| --- | --- |
-| `src/` | React 18 frontend (Create React App) |
-| `src/api.js` | The single API client. Uses `REACT_APP_API_URL` if set, otherwise demo mode |
-| `src/demoServer.js` | In-browser implementation of the API used in demo mode |
-| `backend/` | Express 5 + MySQL API (`app.js`, `pricing.js`, `config.js`, `store.mysql.js`, `index.js`) |
-| `backend/schema.sql` | MySQL schema (database, `bookings`, `feedback`) |
-| `backend/test/` | API tests (`node:test`, no extra dependencies) |
-| `docker-compose.yml` | MySQL 8.4 (+ optional API container) |
-| `.github/workflows/deploy.yml` | CI: build, test, deploy the frontend to GitHub Pages |
+For guests:
 
-## Run it locally with the real backend
+- Free rooms and the total price for any stay of up to 60 nights
+- Four room types and four extras (spa, gym, breakfast, airport transfer)
+- A booking number and summary after booking
+- A feedback form with two ratings and a comment
 
-Prerequisites: Node.js 20+, Docker (for MySQL) or any MySQL 8 server.
+For the manager:
 
-```bash
-# 1. configuration (never commit the real .env files)
-cp .env.example .env                 # used by docker compose
-cp backend/.env.example backend/.env # used by `npm start` in backend/
-#    edit both: DB password, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+- Arrivals and departures of the day, rooms taken tonight by type, staff that is not assigned
+- Income by month and by day, and rooms taken on the next 7 nights, refreshed every 10 seconds
+- Search in bookings by name, email, phone, room and dates. The address of the page keeps the filters
+- Editing a booking. If the stay changes, the price is worked out again and the rooms are checked again
+- Export of the filtered bookings as CSV for Excel or Google Sheets
+- Income per amenity with the bookings behind it, and all ratings with their average
 
-# 2. database (schema.sql is applied automatically on first start)
-docker compose up -d db
-#    without Docker: mysql -u root -p < backend/schema.sql
+It works with the keyboard and on a phone 360 pixels wide.
 
-# 3. API on http://localhost:5000
-cd backend
-npm ci
-npm start
+![Rooms page with the free rooms and prices for three nights](docs/rooms.png)
 
-# 4. frontend on http://localhost:3000 (new terminal, repo root)
-npm ci
-REACT_APP_API_URL=http://localhost:5000 npm start      # PowerShell: $env:REACT_APP_API_URL="http://localhost:5000"; npm start
-```
+## Run it with the real server
 
-Or run MySQL and the API together: `docker compose --profile api up -d --build`.
-
-If `REACT_APP_API_URL` is **not** set the frontend starts in demo mode (no backend needed), which is also what
-`npm start` / `npm run build` do by default.
-
-### Backend environment variables (`backend/.env.example`)
-
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | API port (default 5000) |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` | MySQL connection |
-| `JWT_SECRET` | Secret used to sign admin tokens (1 hour expiry) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The single admin account |
-| `CORS_ORIGIN` | Comma-separated allowed origins. Unset: all origins in development, none in production |
-| `NODE_ENV` | With `production`, the server refuses to start without `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Outside production, clearly-labelled insecure dev defaults are used and a warning is printed |
-
-### Tests
+You need Node.js 22 or newer and Docker.
 
 ```bash
-cd backend && npm test        # 27 API tests, in-memory store, no MySQL needed
-TEST_STORE=mysql TEST_ALLOW_WIPE=1 npm test   # same suite against MySQL from DB_* env (WIPES bookings + feedback)
+git clone https://github.com/Krrish41/Hotel-La-Villa.git
+cd Hotel-La-Villa
+cp .env.example .env
+docker compose --profile api up -d --build --wait
+npm ci
+npm run dev
 ```
 
-## API
+Open http://localhost:5173/Hotel-La-Villa/, click **Manager** and log in with the demo login from above. It stands in `.env`, together with the other settings.
 
-| Method | Endpoint | Purpose | Auth |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Liveness + database check | No |
-| `POST` | `/api/bookings` | Create a booking (price computed on the server) | No |
-| `POST` | `/api/feedback` | Submit guest feedback | No |
-| `POST` | `/api/admin-login` | Log in as admin, receive a JWT | No |
-| `GET` | `/api/admin/bookings` | Search / list bookings | Admin |
-| `PUT` | `/api/admin/bookings/:id` | Update a booking | Admin |
-| `DELETE` | `/api/admin/bookings/:id` | Delete a booking | Admin |
-| `GET` | `/api/admin/stats` | Weekly sales and room/staff availability | Admin |
-| `GET` | `/api/admin/feedback` | Guest feedback | Admin |
-| `GET` | `/api/admin/amenities/stats` | Amenity revenue totals | Admin |
-| `GET` | `/api/admin/amenities/bookings` | Bookings that include one amenity | Admin |
+On the first start the empty database fills itself with sample guests, bookings and ratings of the last months up to today, so the manager pages have something to show. This command puts them back, with new dates, and keeps the bookings you made yourself:
 
-Business rules enforced by the server (`backend/pricing.js`):
+```bash
+docker compose --profile api exec api npm run sample-data
+```
 
-- Price = `nights x nightly rate + amenities` (Single 3,000, Double 5,000, Twin 7,000, Four Bed Suite 12,000 INR per night;
-  Spa 1,500, Gym 800, Breakfast 900, Airport Transfer 2,000 INR per stay). `totalPrice` sent by the client is ignored.
-- Dates must be `YYYY-MM-DD`, check-out after check-in, at most 60 nights, not in the past.
-- A booking is rejected with `409` when the room type is sold out for the overlapping dates
-  (capacity: 50 Single, 20 Twin, 20 Double, 10 Four Bed Suite).
-- The legacy room name `Twin Bed Delux` (sent by the Twin room page) is stored as `Twin Bed`.
-- Admin routes require a valid JWT **and** `role: admin`.
+Only your own computer can reach the API and the database. For a public server, set `NODE_ENV=production`. The API then refuses to start with the demo password, example values or a short `JWT_SECRET`, and never writes sample data.
 
-## Frontend notes
+Without `.env`, `npm run dev` starts the demo, and you don't need Docker.
 
-- Routing uses **`HashRouter`** (`src/index.js`). This is required for GitHub Pages, which cannot rewrite
-  deep links to `index.html`, so URLs look like `/Hotel-La-Villa/#/booking`.
-- `homepage` in `package.json` is `https://krrish41.github.io/Hotel-La-Villa`.
-- Admin sessions are kept in `localStorage` until the 1-hour token expires or the admin logs out (they are no
-  longer cleared when the tab is hidden).
-- Charts use Google Charts, loaded at runtime from `gstatic.com`.
+## How it works
 
-## Deployment (GitHub Pages)
+Two guests who book the last room at the same moment can't both get it. The server locks the row of the room type, counts the stays on every night, and only then saves the booking. The test for this sends 30 bookings for 10 suites at once and expects exactly 10 to succeed.
 
-`.github/workflows/deploy.yml` runs on every push to `main`: backend tests, frontend build, then deploy with
-`actions/deploy-pages`. In the repository settings, **Pages > Build and deployment > Source** must be set to
-**GitHub Actions**. The deployed build has no `REACT_APP_API_URL`, so it is the demo-mode build. To point a
-hosted frontend at a real API instead, set `REACT_APP_API_URL` at build time and set `CORS_ORIGIN` on the API.
+The rules live in files without any framework: [pricing.js](backend/pricing.js) for prices and free rooms, [routes.js](backend/routes.js) for what each address checks and answers. Express serves them on the server. In the demo, [demoServer.js](src/demoServer.js) serves the same files in the browser, with `localStorage` in place of MySQL.
 
-## Security notes
+| Request | Purpose |
+| --- | --- |
+| `GET /api/health` | Says whether the database answers |
+| `GET /api/availability` | Free rooms per type for a stay |
+| `POST /api/bookings` | Books a room. The server works out the price |
+| `POST /api/feedback` | Saves a rating |
+| `POST /api/admin-login` | Gives the manager a token for one hour |
+| `GET /api/admin/bookings` | Searches bookings |
+| `PUT`, `DELETE /api/admin/bookings/:id` | Changes or deletes a booking |
+| `GET /api/admin/stats` | Numbers for the start page of the manager |
+| `GET /api/admin/amenities/stats`, `/bookings` | Income per amenity and the bookings behind it |
+| `GET /api/admin/feedback` | All ratings |
 
-- Secrets are read from the environment; `.env` and `node_modules` are git-ignored.
-- **A previous version of this repository committed `backend/.env` (database credentials and a JWT secret).
-  Those values remain in git history. Treat them as compromised: rotate the database password and the JWT
-  secret.**
-- There is no login rate limiting and only a single configured admin account (no user table).
+Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked.
+
+## Tests
+
+```bash
+npm test                    # CSV export and demo
+npx playwright install chromium
+npm run test:e2e            # the demo in a browser, computer and phone size
+cd backend && npm ci && npm test
+```
+
+The API tests use memory instead of MySQL. The comment at the top of [api.test.js](backend/test/api.test.js) says how to run them with MySQL. GitHub Actions runs all of them on every push, the API tests both ways, and publishes the demo if they pass.
+
+## Limits
+
+- No payment, and no emails to guests.
+- One manager account, set in the settings of the server.
+- Guests can't look up or cancel a booking themselves.
+- The demo login is public and protects nothing. It only opens the data in your own browser or on your own computer.
+
+## License
+
+The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://krrish41.github.io/Hotel-La-Villa/#/aboutus) and in [content.js](src/content.js).
