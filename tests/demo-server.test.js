@@ -90,6 +90,18 @@ test('damaged data is replaced by the sample data', async () => {
   }
 });
 
+test('sample data from an earlier day is renewed, unless the visitor changed something', async () => {
+  const setDay = (seededOn) => saved.set(KEY, JSON.stringify({ ...JSON.parse(saved.get(KEY)), seededOn }));
+  const before = await countBookings();
+  setDay('2020-01-01');
+  assert.equal(await countBookings(), before);
+  assert.equal(JSON.parse(saved.get(KEY)).seededOn, inDays(0));
+
+  await call('POST', '/api/bookings', { body: SUITE });
+  setDay('2020-01-01');
+  assert.equal(await countBookings(), before + 1);
+});
+
 test('booking works while the browser blocks storage', async () => {
   blocked = true;
   resetDemoData();

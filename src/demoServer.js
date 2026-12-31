@@ -1,5 +1,6 @@
 // Demo mode: the routes of the real API (backend/routes.js), with the visitor's localStorage as the database.
 import { DEMO_ADMIN } from '../backend/config.js';
+import { formatDate } from '../backend/dates.js';
 import { createRoutes } from '../backend/routes.js';
 import { createSampleData } from '../backend/sample-data.js';
 import { createMemoryStore, withSampleRows } from '../backend/store.memory.js';
@@ -7,7 +8,8 @@ import { createMemoryStore, withSampleRows } from '../backend/store.memory.js';
 const STORAGE_KEY = 'hotel-la-villa-demo-v3';
 const SIGNATURE = 'demo';
 
-const sampleData = () => withSampleRows(createSampleData(new Date()));
+const today = () => formatDate(new Date());
+const sampleData = () => ({ ...withSampleRows(createSampleData(new Date())), seededOn: today() });
 
 let unsaved = null; // holds the data while the browser blocks localStorage
 
@@ -24,7 +26,9 @@ function read() {
   if (unsaved) return unsaved;
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (Array.isArray(data?.bookings) && Array.isArray(data.feedback)) return data;
+    const isComplete = Array.isArray(data?.bookings) && Array.isArray(data.feedback);
+    // Sample data that the visitor hasn't changed moves along with the calendar.
+    if (isComplete && (data.changed || data.seededOn === today())) return data;
   } catch {
     // Blocked or damaged storage: start again with the sample data.
   }
@@ -58,7 +62,7 @@ function checkToken(token) {
   return { status: 403, body: { message: 'The login has expired or is not valid. Log in again.' } };
 }
 
-const routes = createRoutes({ store: createMemoryStore({ kind: 'demo', read, write }) }).map((route) => ({
+const routes = createRoutes({ store: createMemoryStore({ kind: 'demo', read, write: (data) => write({ ...data, changed: true }) }) }).map((route) => ({
   ...route,
   pattern: new RegExp(`^${route.path.replace(':id', '(?<id>[^/]+)')}$`),
 }));
