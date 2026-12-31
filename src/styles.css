@@ -9,6 +9,7 @@
   --action: #7a4b0c;
   --action-hover: #5f3a08;
   --danger: #a3231a;
+  --bar: #948265;
   /* Every full-width bar starts at the same left edge as the text. */
   --gutter: max(24px, calc((100% - 1072px) / 2));
   --size-small: 15px;
@@ -123,7 +124,7 @@ textarea {
   min-height: 46px;
   padding: 8px 10px;
   background: var(--surface);
-  border: 1px solid #948265;
+  border: 1px solid var(--bar);
   border-radius: var(--radius-control);
 }
 
@@ -204,6 +205,8 @@ legend {
 }
 
 .link {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   font: inherit;
   color: var(--action);
@@ -243,7 +246,7 @@ legend {
 /* Frame of the site */
 
 .demo-bar {
-  padding: 8px var(--gutter);
+  padding: 0 var(--gutter);
   background: var(--brand-text);
   font-size: var(--size-small);
 }
@@ -253,6 +256,8 @@ legend {
 }
 
 .demo-bar .link {
+  min-height: 0;
+  padding: 11px 0;
   color: var(--text);
 }
 
@@ -282,11 +287,11 @@ legend {
 .site-header nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  margin-left: -10px;
 }
 
 .site-header nav a {
-  padding: 10px 0;
+  padding: 10px;
 }
 
 .site-header nav a:hover,
@@ -326,8 +331,17 @@ legend {
 }
 
 .page > a,
-.page > .button {
+.page > .button,
+.page section > a,
+.page > div > a {
   justify-self: start;
+}
+
+/* Links that stand alone are as high as a finger needs. */
+.page > a,
+.page section > a,
+.page > div > a {
+  padding: 10px 0;
 }
 
 .panel {
@@ -420,6 +434,18 @@ td.number:not(:last-child) {
   max-width: 760px;
 }
 
+/* The larger area to tap lies over the space of the cell, so the row keeps its height. */
+.rates a {
+  display: inline-block;
+  padding: 10px 0;
+  margin: -10px 0;
+}
+
+td > .link {
+  margin: -10px 0;
+  text-align: left;
+}
+
 .rates span {
   display: block;
   color: var(--muted);
@@ -506,6 +532,19 @@ td.number:not(:last-child) {
   font-weight: 600;
 }
 
+.panel .booking-number {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: -9px 0;
+  font-size: var(--size-heading);
+}
+
+.booking-number .link {
+  font-size: var(--size-body);
+  font-weight: 400;
+}
+
 .rating {
   display: grid;
 }
@@ -551,17 +590,14 @@ td.number:not(:last-child) {
   color: var(--muted);
 }
 
-.admin-nav button {
-  min-height: 44px;
-}
-
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 36px 56px;
 }
 
-.columns section {
+.columns section,
+.amenity-bookings {
   display: grid;
   gap: 10px;
   align-content: start;
@@ -601,15 +637,20 @@ td.number:not(:last-child) {
 .bars .bar span {
   display: block;
   height: 14px;
-  background: var(--action);
+  background: var(--bar);
   border-radius: 0 4px 4px 0;
 }
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
+}
+
+.amenity-bookings .button {
+  justify-self: start;
+  margin-top: 10px;
 }
 
 .table-head {
@@ -626,9 +667,8 @@ td.number:not(:last-child) {
 }
 
 .row-actions .link {
-  min-width: 44px;
-  min-height: 44px;
   margin: -10px 4px -10px 0;
+  text-align: center;
 }
 
 dialog {
@@ -663,6 +703,10 @@ dialog form {
     --size-hero: 34px;
   }
 
+  .demo-bar {
+    padding-top: 8px;
+  }
+
   .page,
   .hero-text {
     padding-left: 16px;
@@ -675,6 +719,10 @@ dialog form {
 
   .stay-form .button {
     grid-column: 1 / -1;
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .room,
@@ -732,7 +780,7 @@ dialog form {
   }
 
   .stack .link {
-    min-height: 44px;
-    margin-right: 24px;
+    margin: 0 24px 0 0;
+    text-align: left;
   }
 }

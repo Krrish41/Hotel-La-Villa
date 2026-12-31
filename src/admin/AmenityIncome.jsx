@@ -1,40 +1,46 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AMENITIES } from '../../backend/pricing.js';
 import { useApi } from '../api.js';
 import { formatDay, formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import Loaded from './Loaded.jsx';
+import ShowMore, { PAGE_SIZE } from './ShowMore.jsx';
 
 function AmenityBookings({ name }) {
+  const [shown, setShown] = useState(PAGE_SIZE);
   const result = useApi(`/api/admin/amenities/bookings?amenity=${encodeURIComponent(name)}`);
   return (
-    <section>
+    <section className="amenity-bookings">
       <h2>Bookings with {name}</h2>
       <Loaded result={result}>
         {(bookings) =>
           bookings.length === 0 ? (
             <p>No booking includes this yet.</p>
           ) : (
-            <table className="stack">
-              <thead>
-                <tr>
-                  <th scope="col">Guest</th>
-                  <th scope="col">Booked on</th>
-                  <th scope="col">Stay</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td>{b.customer_name}</td>
-                    <td>{formatDay(b.booking_date)}</td>
-                    <td>
-                      {formatDay(b.check_in_date)} to {formatDay(b.check_out_date)}
-                    </td>
+            <>
+              <table className="stack">
+                <thead>
+                  <tr>
+                    <th scope="col">Guest</th>
+                    <th scope="col">Booked on</th>
+                    <th scope="col">Stay</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {bookings.slice(0, shown).map((b) => (
+                    <tr key={b.id}>
+                      <td>{b.customer_name}</td>
+                      <td data-label="Booked on">{formatDay(b.booking_date)}</td>
+                      <td>
+                        {formatDay(b.check_in_date)} to {formatDay(b.check_out_date)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <ShowMore shown={shown} total={bookings.length} onShow={setShown} />
+            </>
           )
         }
       </Loaded>
@@ -87,7 +93,7 @@ export default function AmenityIncome() {
           </table>
         )}
       </Loaded>
-      {chosen ? <AmenityBookings name={chosen.name} /> : <p>Choose an amenity to see who booked it.</p>}
+      {chosen ? <AmenityBookings key={chosen.name} name={chosen.name} /> : <p>Choose an amenity to see who booked it.</p>}
     </>
   );
 }

@@ -14,7 +14,7 @@ For guests:
 
 - Free rooms and the total price for any stay of up to 60 nights
 - Four room types and four extras (spa, gym, breakfast, airport transfer)
-- A booking number and summary after booking
+- A summary after booking, with a booking number to copy
 - A feedback form with two ratings and a comment
 
 For the manager:

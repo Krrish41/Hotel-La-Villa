@@ -8,9 +8,9 @@ import { downloadCsv } from '../csv.js';
 import { count, formatDay, formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import Loaded from './Loaded.jsx';
+import ShowMore, { PAGE_SIZE } from './ShowMore.jsx';
 
 const ROOM_TYPES = Object.keys(ROOM_RATES);
-const PAGE_SIZE = 50;
 
 const amenityNames = (ids) => AMENITIES.filter((a) => ids.includes(a.id)).map((a) => a.name).join(', ');
 
@@ -238,11 +238,7 @@ function BookingsTable({ bookings, onEdit, onDelete }) {
           ))}
         </tbody>
       </table>
-      {bookings.length > shown && (
-        <button type="button" className="button quiet" onClick={() => setShown(shown + PAGE_SIZE)}>
-          Show {Math.min(PAGE_SIZE, bookings.length - shown)} more
-        </button>
-      )}
+      <ShowMore shown={shown} total={bookings.length} onShow={setShown} />
     </>
   );
 }

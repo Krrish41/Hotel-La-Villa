@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, createSearchParams, useParams, useSearchParams } from 'react-router-dom';
 import { AMENITIES, ROOM_RATES, buildQuote } from '../../backend/pricing.js';
 import { DEMO_MODE, request } from '../api.js';
+import CopyButton from '../components/CopyButton.jsx';
 import Photo from '../components/Photo.jsx';
 import StayForm from '../components/StayForm.jsx';
 import { ROOMS } from '../content.js';
@@ -16,7 +17,10 @@ function Confirmation({ booking, stay }) {
       <h2>Your room is booked</h2>
       <dl>
         <dt>Booking number</dt>
-        <dd>{booking.id}</dd>
+        <dd className="booking-number">
+          {booking.id}
+          <CopyButton text={String(booking.id)} name="booking number" />
+        </dd>
         <dt>Room</dt>
         <dd>{booking.roomType}</dd>
         <dt>Stay</dt>

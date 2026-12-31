@@ -37,7 +37,7 @@ async function logIn(page) {
   await expect(page.getByRole('heading', { name: /^Today/ })).toBeVisible();
 }
 
-test('a guest picks dates, books a room, and the manager changes and deletes the booking', async ({ page }) => {
+test('a guest picks dates, books a room, and the manager changes and deletes the booking', async ({ page, context }) => {
   const name = uniqueName('Asha Pillai');
   await page.goto('');
   await page.getByLabel('Check-in').fill(inDays(10));
@@ -50,6 +50,10 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
   await book(page, { name, extras: ['Spa', 'Breakfast'] });
   await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
   await expect(page.getByText('₹12,400')).toBeVisible();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: /^Copy: booking number/ }).click();
+  await expect(page.getByRole('button', { name: /^Copied/ })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^\d+$/);
 
   await logIn(page);
   await page.getByRole('link', { name: 'Bookings' }).click();
@@ -142,7 +146,7 @@ test('a dialog opens and closes with the keyboard and gives the focus back', asy
   await expect(edit).toBeFocused();
 });
 
-test('every page fits the screen', async ({ page }) => {
+test('every page fits the screen and its targets are large enough to tap', async ({ page }) => {
   await logIn(page);
   const paths = ['', 'booking', 'rooms/twin-bed', 'dining', 'spa', 'gym', 'swimming', 'aboutus', 'feedback', 'nothing', 'dashboard', 'userdetails', 'amenities?show=Spa', 'roomratings'];
   for (const path of paths) {
@@ -151,6 +155,14 @@ test('every page fits the screen', async ({ page }) => {
     await expect(page.getByText('Loading…')).toHaveCount(0);
     const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(tooWide, `#/${path} is ${tooWide} px too wide`).toBeLessThanOrEqual(0);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('a, button, input, select, textarea')]
+        .filter((el) => el.tagName !== 'A' || ![...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()))
+        .map((el) => (['checkbox', 'radio'].includes(el.type) ? el.closest('label') : el))
+        .filter((el) => el.getClientRects().length && (el.offsetWidth < 44 || el.offsetHeight < 44))
+        .map((el) => `${el.innerText || el.name} ${el.offsetWidth}x${el.offsetHeight}`)
+    );
+    expect(small, `#/${path} has targets under 44 px`).toEqual([]);
   }
 });
 
