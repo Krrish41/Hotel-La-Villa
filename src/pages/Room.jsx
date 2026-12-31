@@ -13,7 +13,7 @@ import NotFound from './NotFound.jsx';
 
 function Confirmation({ booking, stay }) {
   return (
-    <section className="panel" role="status">
+    <section className="panel booked" role="status">
       <h2>Your room is booked</h2>
       <dl>
         <dt>Booking number</dt>
@@ -25,7 +25,9 @@ function Confirmation({ booking, stay }) {
         <dd>{booking.roomType}</dd>
         <dt>Stay</dt>
         <dd>
-          {formatDay(stay.checkIn)} to {formatDay(stay.checkOut)}, {count(booking.nights, 'night')}
+          {formatDay(stay.checkIn)} to {formatDay(stay.checkOut)}
+          <br />
+          {count(booking.nights, 'night')}
         </dd>
         <dt>Total</dt>
         <dd>{formatMoney(booking.totalPrice)}</dd>

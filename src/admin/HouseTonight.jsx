@@ -2,9 +2,10 @@ import { ROOM_CAPACITY } from '../../backend/pricing.js';
 
 const FLOORS = 5;
 
-// Spreads the taken rooms over the wing. 23 shares no factor with the room counts, so no window comes twice.
+// Spreads the taken rooms over the wing: which window is lit, and as which one.
+// 23 shares no factor with the room counts, so no window comes twice.
 function litWindows(rooms, taken) {
-  return new Set(Array.from({ length: taken }, (_, i) => (i * 23) % rooms));
+  return new Map(Array.from({ length: taken }, (_, i) => [(i * 23) % rooms, i]));
 }
 
 function Wing({ type, rooms, taken }) {
@@ -13,7 +14,7 @@ function Wing({ type, rooms, taken }) {
     <li style={{ '--columns': rooms / FLOORS }}>
       <div className="windows" aria-hidden="true">
         {Array.from({ length: rooms }, (_, i) => (
-          <span key={i} className={lit.has(i) ? 'lit' : undefined} />
+          <span key={i} className={lit.has(i) ? 'lit' : undefined} style={{ '--order': lit.get(i) }} />
         ))}
       </div>
       <p>

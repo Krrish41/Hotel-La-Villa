@@ -876,6 +876,25 @@ div.split-text > .button {
   color: var(--lamp);
 }
 
+.panel.booked {
+  color: #ffffff;
+  background: var(--olive);
+  border-color: var(--olive);
+}
+
+.booked h2 {
+  font-size: var(--size-row);
+}
+
+.booked a,
+.booked .link {
+  color: inherit;
+}
+
+.booked :focus-visible {
+  outline-color: var(--lamp);
+}
+
 .panel dl {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -962,11 +981,23 @@ div.split-text > .button {
   box-shadow: 0 2px 0 #57496a;
 }
 
-.windows .lit {
+/* The lamps go on one after the other. */
+.windows .lit::before {
+  content: '';
+  display: block;
+  height: 100%;
   background: linear-gradient(#ffe2a4, var(--lamp));
+  border-radius: inherit;
   box-shadow:
     0 2px 0 #8a6a55,
     0 0 18px 3px rgb(255 178 74 / 55%);
+  animation: lamp-on 0.4s calc(var(--order) * 0.09s) backwards;
+}
+
+@keyframes lamp-on {
+  from {
+    opacity: 0;
+  }
 }
 
 .house li p {
@@ -1112,6 +1143,7 @@ dialog form {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before {
+    animation: none !important;
     transition: none !important;
   }
 
