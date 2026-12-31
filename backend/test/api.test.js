@@ -1,147 +1,227 @@
-﻿// backend/test/api.test.js
-// Run: npm test            (in-memory store, no MySQL needed)
-//      TEST_STORE=mysql TEST_ALLOW_WIPE=1 npm test   (real MySQL from DB_* env; WIPES bookings + feedback)
-import { describe, it, before, after } from 'node:test';
+﻿// npm test                                         in-memory store
+// TEST_STORE=mysql TEST_ALLOW_WIPE=1 npm test     MySQL from the DB_* variables, empties both tables first
+import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import jwt from 'jsonwebtoken';
-import { loadConfig } from '../config.js';
 import { createApp } from '../app.js';
+import { loadConfig } from '../config.js';
 import { createMemoryStore } from '../store.memory.js';
-import { createPool, createMysqlStore } from '../store.mysql.js';
-import { buildQuote, normalizeRoomType, nightsBetween } from '../pricing.js';
+import { createMysqlStore, createPool } from '../store.mysql.js';
 
+const useMysql = process.env.TEST_STORE === 'mysql';
 const ENV = {
-  NODE_ENV: 'test',
-  JWT_SECRET: 'test-secret-test-secret-123',
-  ADMIN_EMAIL: 'admin@test.local',
+  JWT_SECRET: 'test-secret-with-more-than-32-characters',
+  ADMIN_EMAIL: 'admin@test.example',
   ADMIN_PASSWORD: 'test-password',
   CORS_ORIGIN: 'https://allowed.example',
 };
+const config = loadConfig({ ...process.env, ...ENV });
+const NOW = new Date(2027, 2, 10, 12, 0, 0); // 10 March 2027, noon
 
-const pad = (n) => String(n).padStart(2, '0');
-const day = (offset) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
+let store;
+let pool;
 let server;
 let base;
-let store;
-let token;
-const config = loadConfig(ENV);
 
-async function call(method, path, { body, auth, headers = {} } = {}) {
-  const h = { ...headers };
-  if (body !== undefined) h['Content-Type'] = 'application/json';
-  if (auth) h.Authorization = `Bearer ${auth}`;
-  const res = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
-  let json = null;
-  try { json = await res.json(); } catch { /* empty body */ }
-  return { status: res.status, json, headers: res.headers };
+const listen = (app) =>
+  new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+const urlOf = (s) => `http://127.0.0.1:${s.address().port}`;
+
+async function call(method, path, { body, token, headers = {}, to = base } = {}) {
+  const res = await fetch(to + path, {
+    method,
+    headers: {
+      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json(), headers: res.headers };
 }
 
-const validBooking = (over = {}) => ({
-  name: 'Test Guest',
-  email: 'guest@example.com',
-  phone: '9876543210',
-  roomType: 'Double Bed',
-  checkIn: day(10),
-  checkOut: day(13),
-  amenities: [],
-  ...over,
-});
+const sign = (user, secret = ENV.JWT_SECRET, options = { expiresIn: '1h' }) => jwt.sign({ user }, secret, options);
+const admin = sign({ email: ENV.ADMIN_EMAIL, role: 'admin' });
 
-before(async () => {
-  if (process.env.TEST_STORE === 'mysql') {
-    assert.equal(process.env.TEST_ALLOW_WIPE, '1', 'Set TEST_ALLOW_WIPE=1 to let the test wipe bookings/feedback tables');
-    const pool = createPool(loadConfig({ ...process.env, ...ENV }).db);
-    store = createMysqlStore(pool);
+const stay = (changes = {}) => ({
+  name: 'Zoë Fernandes',
+  email: 'zoe@example.com',
+  phone: '98765 43210',
+  roomType: 'Double Bed',
+  checkIn: '2027-03-20',
+  checkOut: '2027-03-23',
+  amenities: [],
+  ...changes,
+});
+const book = (changes) => call('POST', '/api/bookings', { body: stay(changes) });
+const bookings = async (query = '') => (await call('GET', `/api/admin/bookings${query}`, { token: admin })).body;
+const edit = (id, body) => call('PUT', `/api/admin/bookings/${id}`, { token: admin, body });
+const fillSuites = (count, changes = {}) =>
+  Promise.all(Array.from({ length: count }, () => book({ roomType: 'Four Bed Suite', ...changes })));
+
+before(() => {
+  if (useMysql) {
+    assert.equal(process.env.TEST_ALLOW_WIPE, '1', 'Set TEST_ALLOW_WIPE=1 to let the tests empty the tables');
+    pool = createPool(config.db);
+  }
+});
+beforeEach(async () => {
+  if (useMysql) {
     await pool.query('DELETE FROM bookings');
     await pool.query('DELETE FROM feedback');
-  } else {
-    store = createMemoryStore();
   }
-  const app = createApp({ store, config, logger: { error() {} } });
-  server = http.createServer(app);
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  store = useMysql ? createMysqlStore(pool) : createMemoryStore();
+  server?.close();
+  server = await listen(createApp({ store, config, clock: () => NOW, logger: { error() {} } }));
+  base = urlOf(server);
 });
-
 after(async () => {
-  await new Promise((r) => server.close(r));
-  await store.close();
+  server.close();
+  await pool?.end();
 });
 
-describe('pricing (pure functions)', () => {
-  it('normalizes room types, including the legacy Twin Bed Delux spelling', () => {
-    assert.equal(normalizeRoomType('Twin Bed Delux'), 'Twin Bed');
-    assert.equal(normalizeRoomType('twin bed'), 'Twin Bed');
-    assert.equal(normalizeRoomType('Penthouse'), null);
+describe('booking', () => {
+  it('is priced by the server, whatever total the browser sends', async () => {
+    const res = await book({ amenities: [4, 1, 1], totalPrice: 1 });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.nights, 3);
+    assert.equal(res.body.totalPrice, 18500);
+    const [saved] = await bookings();
+    assert.equal(saved.total_price, 18500);
+    assert.deepEqual(saved.amenities, [1, 4]);
+    assert.equal(saved.customer_name, 'Zoë Fernandes');
+    assert.equal(saved.booking_date, '2027-03-10 12:00:00');
   });
-  it('computes nights x rate + amenities', () => {
-    const r = buildQuote({ roomType: 'Four Bed Suite', checkIn: '2030-01-01', checkOut: '2030-01-03', amenities: [1, 2, 3, 4] });
-    assert.equal(r.ok, true);
-    assert.equal(r.quote.nights, 2);
-    assert.equal(r.quote.total, 12000 * 2 + 1500 + 800 + 900 + 2000);
+
+  it('costs the nightly rate of its room type', async () => {
+    const oneNight = { checkIn: '2027-02-28', checkOut: '2027-03-01' };
+    const app = await listen(createApp({ store, config, clock: () => new Date(2027, 1, 28), logger: console }));
+    const price = async (roomType) =>
+      (await call('POST', '/api/bookings', { to: urlOf(app), body: stay({ roomType, ...oneNight }) })).body.totalPrice;
+
+    assert.deepEqual(
+      [await price('Single Bed'), await price('Double Bed'), await price('Twin Bed'), await price('Four Bed Suite')],
+      [3000, 5000, 7000, 12000]
+    );
+    app.close();
   });
-  it('rejects bad dates and reversed ranges', () => {
-    assert.equal(buildQuote({ roomType: 'Single Bed', checkIn: '2030-02-30', checkOut: '2030-03-02' }).ok, false);
-    assert.equal(buildQuote({ roomType: 'Single Bed', checkIn: '2030-01-05', checkOut: '2030-01-05' }).ok, false);
-    assert.equal(nightsBetween('2030-01-01', '2030-01-04'), 3);
+
+  it('accepts 60 nights and refuses 61', async () => {
+    assert.equal((await book({ checkIn: '2027-04-01', checkOut: '2027-05-31' })).status, 201);
+    assert.equal((await book({ checkIn: '2027-04-01', checkOut: '2027-06-01' })).status, 400);
+  });
+
+  it('can start yesterday for guests in another time zone, but not earlier', async () => {
+    assert.equal((await book({ checkIn: '2027-03-09', checkOut: '2027-03-11' })).status, 201);
+    assert.equal((await book({ checkIn: '2027-03-08', checkOut: '2027-03-11' })).status, 400);
+  });
+
+  const invalid = {
+    'no name': { name: '   ' },
+    'a name that is not text': { name: { first: 'Zoë' } },
+    'a name with 121 characters': { name: 'x'.repeat(121) },
+    'an incomplete email address': { email: 'zoe@example' },
+    'letters in the phone number': { phone: 'call me maybe' },
+    'an unknown room type': { roomType: 'Penthouse' },
+    'an unknown amenity': { amenities: [5] },
+    'amenities that are not a list': { amenities: 'Spa' },
+    '30 February': { checkIn: '2028-02-30', checkOut: '2028-03-02' },
+    'another date format': { checkIn: '20/03/2027' },
+    'check-out on the day of check-in': { checkOut: '2027-03-20' },
+    'check-out before check-in': { checkOut: '2027-03-19' },
+  };
+  for (const [what, changes] of Object.entries(invalid)) {
+    it(`is refused with ${what}`, async () => {
+      assert.equal((await book(changes)).status, 400);
+      assert.equal((await bookings()).length, 0);
+    });
+  }
+
+  it('is refused when the body is not JSON or missing', async () => {
+    const post = (options) => fetch(`${base}/api/bookings`, { method: 'POST', ...options });
+    const broken = await post({ headers: { 'Content-Type': 'application/json' }, body: '{"name":' });
+
+    assert.equal(broken.status, 400);
+    assert.equal((await post({})).status, 400);
   });
 });
 
-describe('config', () => {
-  it('refuses to start in production without secrets', () => {
-    assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /JWT_SECRET/);
+describe('free rooms', () => {
+  it('30 guests at once get exactly the 10 suites', async () => {
+    const answers = await fillSuites(30);
+
+    assert.equal(answers.filter((a) => a.status === 201).length, 10);
+    assert.equal(answers.filter((a) => a.status === 409).length, 20);
+    assert.equal((await bookings()).length, 10);
   });
-  it('production config has CORS disabled unless CORS_ORIGIN is set', () => {
-    const c = loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(20), ADMIN_EMAIL: 'a@b.c', ADMIN_PASSWORD: 'p' });
-    assert.equal(c.corsOrigin, false);
-    assert.equal(c.isProd, true);
+
+  it('guests who book different room types at once do not block each other', async () => {
+    const types = ['Single Bed', 'Double Bed', 'Twin Bed', 'Four Bed Suite'];
+    const answers = await Promise.all(Array.from({ length: 32 }, (_, i) => book({ roomType: types[i % 4] })));
+
+    assert.deepEqual([...new Set(answers.map((a) => a.status))], [201]);
   });
-  it('dev config falls back to labelled dev defaults', () => {
-    const c = loadConfig({});
-    assert.equal(c.usingDevDefaults, true);
+
+  it('a guest can arrive on the day another one leaves', async () => {
+    await fillSuites(10);
+
+    const next = await book({ roomType: 'Four Bed Suite', checkIn: '2027-03-23', checkOut: '2027-03-24' });
+    const before = await book({ roomType: 'Four Bed Suite', checkIn: '2027-03-19', checkOut: '2027-03-20' });
+    const lastNight = await book({ roomType: 'Four Bed Suite', checkIn: '2027-03-22', checkOut: '2027-03-24' });
+
+    assert.deepEqual([next.status, before.status, lastNight.status], [201, 201, 409]);
+  });
+
+  it('short stays after each other use one room, not several', async () => {
+    await fillSuites(5, { checkIn: '2027-03-20', checkOut: '2027-03-21' });
+    await fillSuites(5, { checkIn: '2027-03-22', checkOut: '2027-03-23' });
+
+    assert.equal((await book({ roomType: 'Four Bed Suite' })).status, 201);
+  });
+
+  it('are shown for the dates a guest asks for', async () => {
+    await fillSuites(3, { checkIn: '2027-03-20', checkOut: '2027-03-21' });
+    await fillSuites(2, { checkIn: '2027-03-21', checkOut: '2027-03-22' });
+
+    const res = await call('GET', '/api/availability?checkIn=2027-03-20&checkOut=2027-03-22');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.free, { 'Single Bed': 50, 'Double Bed': 20, 'Twin Bed': 20, 'Four Bed Suite': 7 });
+    assert.equal((await call('GET', '/api/availability?checkIn=2027-03-20')).status, 400);
+    assert.equal((await call('GET', '/api/availability?checkIn=2027-03-20&checkOut=2027-03-20')).status, 400);
   });
 });
 
-describe('health + CORS', () => {
-  it('GET /api/health', async () => {
-    const r = await call('GET', '/api/health');
-    assert.equal(r.status, 200);
-    assert.equal(r.json.status, 'ok');
+describe('login', () => {
+  const login = (body, to) => call('POST', '/api/admin-login', { body, to });
+
+  it('gives the manager a token that opens the admin routes for an hour', async () => {
+    const res = await login({ email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD });
+
+    assert.equal(res.status, 200);
+    const { user, iat, exp } = jwt.verify(res.body.token, ENV.JWT_SECRET);
+    assert.equal(user.role, 'admin');
+    assert.equal(exp - iat, 3600);
+    assert.equal((await call('GET', '/api/admin/stats', { token: res.body.token })).status, 200);
   });
-  it('allows the configured origin only', async () => {
-    const ok = await call('GET', '/api/health', { headers: { Origin: 'https://allowed.example' } });
-    assert.equal(ok.headers.get('access-control-allow-origin'), 'https://allowed.example');
-    const bad = await call('GET', '/api/health', { headers: { Origin: 'https://evil.example' } });
-    assert.equal(bad.headers.get('access-control-allow-origin'), null);
+
+  it('is refused with a wrong or missing password', async () => {
+    assert.equal((await login({ email: ENV.ADMIN_EMAIL, password: 'nope' })).status, 401);
+    assert.equal((await login({ email: ENV.ADMIN_EMAIL })).status, 401);
+    assert.equal((await login({})).status, 401);
+  });
+
+  it('is locked after 10 wrong passwords, also for the right one', async () => {
+    for (let i = 0; i < 10; i++) await login({ email: ENV.ADMIN_EMAIL, password: `guess ${i}` });
+
+    assert.equal((await login({ email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD })).status, 429);
   });
 });
 
-describe('admin login + auth enforcement', () => {
-  it('rejects wrong credentials with 401', async () => {
-    const r = await call('POST', '/api/admin-login', { body: { email: ENV.ADMIN_EMAIL, password: 'nope' } });
-    assert.equal(r.status, 401);
-    assert.equal(r.json.success, false);
-  });
-  it('returns a JWT for the env-configured admin', async () => {
-    const r = await call('POST', '/api/admin-login', { body: { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD } });
-    assert.equal(r.status, 200);
-    assert.equal(r.json.success, true);
-    token = r.json.token;
-    const decoded = jwt.verify(token, ENV.JWT_SECRET);
-    assert.equal(decoded.user.role, 'admin');
-  });
-  it('the old hardcoded mock credentials no longer work', async () => {
-    const r = await call('POST', '/api/admin-login', { body: { email: 'manager@gmail.com', password: 'admin123' } });
-    assert.equal(r.status, 401);
-  });
-
-  const adminRoutes = [
+describe('admin routes', () => {
+  const routes = [
     ['GET', '/api/admin/bookings'],
     ['PUT', '/api/admin/bookings/1'],
     ['DELETE', '/api/admin/bookings/1'],
@@ -150,186 +230,202 @@ describe('admin login + auth enforcement', () => {
     ['GET', '/api/admin/amenities/stats'],
     ['GET', '/api/admin/amenities/bookings?amenity=Spa'],
   ];
-  it('every admin route returns 401 without a token', async () => {
-    for (const [m, p] of adminRoutes) {
-      const r = await call(m, p, { body: m === 'PUT' ? { customer_name: 'x' } : undefined });
-      assert.equal(r.status, 401, `${m} ${p}`);
-    }
+  const unsigned = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(
+    JSON.stringify({ user: { role: 'admin' }, exp: 4102444800 })
+  ).toString('base64url')}.`;
+  const refused = {
+    'without a token': [undefined, 401],
+    'with a made-up token': ['not.a.jwt', 403],
+    'with an unsigned token': [unsigned, 403],
+    'with a token signed by somebody else': [sign({ role: 'admin' }, 'another-secret-with-more-than-32-characters'), 403],
+    'with an expired token': [sign({ role: 'admin' }, undefined, { expiresIn: -1 }), 403],
+    'with the token of a guest': [sign({ role: 'guest' }), 403],
+  };
+  for (const [how, [token, status]] of Object.entries(refused)) {
+    it(`answer ${status} ${how}`, async () => {
+      const answers = await Promise.all(
+        routes.map(([method, path]) => call(method, path, { token, body: method === 'PUT' ? { customer_name: 'x' } : undefined }))
+      );
+      assert.deepEqual(answers.map((a) => a.status), routes.map(() => status));
+    });
+  }
+});
+
+describe('managing bookings', () => {
+  it('finds them by name, room type, amenity and date', async () => {
+    await book({ name: 'Asha 100%', roomType: 'Twin Bed', amenities: [2] });
+    await book({ name: 'Bilal', email: 'bilal@example.com', checkIn: '2027-04-01', checkOut: '2027-04-02', amenities: [1, 3] });
+
+    const names = async (query) => (await bookings(query)).map((b) => b.customer_name);
+    assert.deepEqual(await names(''), ['Bilal', 'Asha 100%']);
+    assert.deepEqual(await names('?name=ASHA'), ['Asha 100%']);
+    assert.deepEqual(await names('?name=%25'), ['Asha 100%']);
+    assert.deepEqual(await names('?name=_'), []);
+    assert.deepEqual(await names('?email=bilal'), ['Bilal']);
+    assert.deepEqual(await names('?roomType=Twin%20Bed'), ['Asha 100%']);
+    assert.deepEqual(await names('?amenity=Breakfast'), ['Bilal']);
+    assert.deepEqual(await names('?checkIn=2027-04-01'), ['Bilal']);
+    assert.deepEqual(await names('?bookingDate=2027-03-10&amenity=Gym'), ['Asha 100%']);
   });
-  it('every admin route returns 403 for a garbage token', async () => {
-    for (const [m, p] of adminRoutes) {
-      const r = await call(m, p, { auth: 'not.a.jwt', body: m === 'PUT' ? { customer_name: 'x' } : undefined });
-      assert.equal(r.status, 403, `${m} ${p}`);
-    }
+
+  it('treats SQL in a search as text', async () => {
+    await book();
+
+    assert.deepEqual(await bookings(`?name=${encodeURIComponent("' OR 1=1 -- ")}`), []);
   });
-  it('every admin route returns 403 for a validly signed NON-admin token (role is enforced)', async () => {
-    const userToken = jwt.sign({ user: { email: 'guest@example.com', role: 'guest' } }, ENV.JWT_SECRET, { expiresIn: '1h' });
-    for (const [m, p] of adminRoutes) {
-      const r = await call(m, p, { auth: userToken, body: m === 'PUT' ? { customer_name: 'x' } : undefined });
-      assert.equal(r.status, 403, `${m} ${p}`);
-    }
+
+  it('refuses a search for a date that does not exist', async () => {
+    assert.equal((await call('GET', '/api/admin/bookings?checkIn=2027-02-30', { token: admin })).status, 400);
   });
-  it('rejects an expired admin token and a token signed with another secret', async () => {
-    const expired = jwt.sign({ user: { email: 'a', role: 'admin' } }, ENV.JWT_SECRET, { expiresIn: -10 });
-    assert.equal((await call('GET', '/api/admin/stats', { auth: expired })).status, 403);
-    const forged = jwt.sign({ user: { email: 'a', role: 'admin' } }, 'another-secret-another-secret');
-    assert.equal((await call('GET', '/api/admin/stats', { auth: forged })).status, 403);
+
+  it('changes only the fields that are sent', async () => {
+    const { id } = (await book({ amenities: [2] })).body;
+
+    assert.equal((await edit(id, { customer_name: 'Zoë F. Rao', id: 999, booking_date: '2000-01-01' })).status, 200);
+    const [saved] = await bookings();
+    assert.deepEqual(
+      [saved.id, saved.customer_name, saved.customer_email, saved.total_price, saved.booking_date],
+      [id, 'Zoë F. Rao', 'zoe@example.com', 15800, '2027-03-10 12:00:00']
+    );
+  });
+
+  it('gives a changed stay a new price, unless the manager sets one', async () => {
+    const { id } = (await book({ amenities: [3] })).body;
+
+    await edit(id, { check_out_date: '2027-03-25', room_type: 'Twin Bed' });
+    assert.equal((await bookings())[0].total_price, 35900);
+    await edit(id, { check_out_date: '2027-03-24', total_price: 20000.5 });
+    assert.equal((await bookings())[0].total_price, 20000.5);
+  });
+
+  it('refuses invalid changes and leaves the booking as it was', async () => {
+    const { id } = (await book()).body;
+    const wrong = [
+      {},
+      { unknown: 1 },
+      { customer_name: '' },
+      { customer_email: 'no' },
+      { room_type: 'Castle' },
+      { check_out_date: '2027-03-20' },
+      { check_in_date: '2027-03-23' },
+      { total_price: '' },
+      { total_price: -1 },
+      { total_price: 100000000 },
+      { amenities: [9] },
+    ];
+
+    for (const change of wrong) assert.equal((await edit(id, change)).status, 400, JSON.stringify(change));
+    const [saved] = await bookings();
+    assert.deepEqual([saved.check_in_date, saved.check_out_date, saved.total_price], ['2027-03-20', '2027-03-23', 15000]);
+  });
+
+  it('does not move a booking to a room type or dates that are sold out', async () => {
+    const suites = await fillSuites(10);
+    const { id } = (await book()).body;
+
+    assert.equal((await edit(id, { room_type: 'Four Bed Suite' })).status, 409);
+    assert.equal((await bookings('?roomType=Double%20Bed')).length, 1);
+    // A booking doesn't stand in its own way.
+    assert.equal((await edit(suites[0].body.id, { check_out_date: '2027-03-22' })).status, 200);
+  });
+
+  it('gives a room free again after a booking is deleted', async () => {
+    const suites = await fillSuites(10);
+    const remove = () => call('DELETE', `/api/admin/bookings/${suites[0].body.id}`, { token: admin });
+
+    assert.equal((await remove()).status, 200);
+    assert.equal((await remove()).status, 404);
+    assert.equal((await book({ roomType: 'Four Bed Suite' })).status, 201);
+  });
+
+  it('answers 404 or 400 for a booking that does not exist', async () => {
+    assert.equal((await edit(999999, { customer_name: 'x' })).status, 404);
+    assert.equal((await edit('abc', { customer_name: 'x' })).status, 400);
   });
 });
 
-describe('POST /api/bookings', () => {
-  it('validates required fields, email, dates, room type and amenities', async () => {
-    assert.equal((await call('POST', '/api/bookings', { body: {} })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ email: 'not-an-email' }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ checkOut: day(10) }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ checkIn: day(13), checkOut: day(10) }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ checkIn: '10/12/2030' }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ roomType: 'Penthouse' }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ amenities: [9] }) })).status, 400);
-    assert.equal((await call('POST', '/api/bookings', { body: validBooking({ checkIn: '2001-01-01', checkOut: '2001-01-03' }) })).status, 400);
-  });
+describe('dashboard numbers', () => {
+  it('count the rooms that are taken tonight, not future bookings', async () => {
+    await book({ checkIn: '2027-03-10', checkOut: '2027-03-11' });
+    await book({ checkIn: '2027-03-09', checkOut: '2027-03-10' });
+    await book({ checkIn: '2027-03-11', checkOut: '2027-03-12' });
 
-  it('computes the price on the server (nights x rate + amenities) and ignores the client price', async () => {
-    const r = await call('POST', '/api/bookings', { body: validBooking({ amenities: [1, 4], totalPrice: 1 }) });
-    assert.equal(r.status, 201);
-    assert.equal(r.json.message, 'Booking successful!');
-    assert.equal(r.json.nights, 3);
-    assert.equal(r.json.totalPrice, 5000 * 3 + 1500 + 2000);
-    const list = await call('GET', '/api/admin/bookings', { auth: token });
-    const row = list.json.find((b) => b.id === r.json.id);
-    assert.equal(Number(row.total_price), 18500);
-    assert.deepEqual(row.amenities, [1, 4]);
-    assert.equal(row.check_in_date, day(10));
-  });
-
-  it('stores the UI spelling "Twin Bed Delux" as "Twin Bed" so availability decrements', async () => {
-    const before = (await call('GET', '/api/admin/stats', { auth: token })).json.availability;
-    const r = await call('POST', '/api/bookings', {
-      body: validBooking({ roomType: 'Twin Bed Delux', checkIn: day(20), checkOut: day(22), amenities: [3] }),
+    const { availability } = (await call('GET', '/api/admin/stats', { token: admin })).body;
+    assert.deepEqual(availability, {
+      roomsAvailable: 99,
+      staffAvailable: 198,
+      byType: { 'Single Bed': 50, 'Double Bed': 19, 'Twin Bed': 20, 'Four Bed Suite': 10 },
     });
-    assert.equal(r.status, 201);
-    assert.equal(r.json.roomType, 'Twin Bed');
-    assert.equal(r.json.totalPrice, 7000 * 2 + 900);
-    const after = (await call('GET', '/api/admin/stats', { auth: token })).json.availability;
-    assert.equal(after.byType['Twin Bed'], before.byType['Twin Bed'] - 1);
-    assert.equal(after.roomsAvailable, before.roomsAvailable - 1);
-    assert.equal(after.staffAvailable, before.staffAvailable - 2);
   });
 
-  it('returns 409 once a room type is sold out for the dates', async () => {
-    const dates = { checkIn: day(40), checkOut: day(41) };
-    for (let i = 0; i < 10; i++) {
-      const r = await call('POST', '/api/bookings', { body: validBooking({ roomType: 'Four Bed Suite', ...dates }) });
-      assert.equal(r.status, 201, `booking ${i + 1}`);
-    }
-    const full = await call('POST', '/api/bookings', { body: validBooking({ roomType: 'Four Bed Suite', ...dates }) });
-    assert.equal(full.status, 409);
-    // Non-overlapping dates are still bookable.
-    const other = await call('POST', '/api/bookings', {
-      body: validBooking({ roomType: 'Four Bed Suite', checkIn: day(41), checkOut: day(42) }),
-    });
-    assert.equal(other.status, 201);
+  it('add up the sales of the last 7 days', async () => {
+    const guest = { name: 'Old', email: 'old@example.com', phone: '9876543210', roomType: 'Single Bed', checkIn: '2027-03-01', checkOut: '2027-03-02', amenities: [], total: 3000 };
+    await store.insertBooking({ ...guest, bookedAt: '2027-03-03 11:59:59' });
+    await store.insertBooking({ ...guest, bookedAt: '2027-03-03 12:00:00' });
+    await book({ amenities: [1, 2] });
+
+    const { weekly } = (await call('GET', '/api/admin/stats', { token: admin })).body;
+    assert.deepEqual(weekly, { totalSales: 20300, amenitiesSales: 2300, roomSales: 18000 });
+  });
+
+  it('show what each amenity earned and who booked it', async () => {
+    const { id } = (await book({ amenities: [1, 4] })).body;
+    await book({ amenities: [1] });
+
+    const stats = (await call('GET', '/api/admin/amenities/stats', { token: admin })).body;
+    assert.deepEqual(stats, { total: 5000, breakdown: { Spa: 3000, Gym: 0, Breakfast: 0, 'Airport Transfer': 2000 } });
+    const rows = (await call('GET', '/api/admin/amenities/bookings?amenity=Airport%20Transfer', { token: admin })).body;
+    assert.deepEqual(rows, [
+      { id, customer_name: 'Zoë Fernandes', booking_date: '2027-03-10', check_in_date: '2027-03-20', check_out_date: '2027-03-23', amenity_cost: 2000 },
+    ]);
   });
 });
 
-describe('POST /api/feedback + admin feedback', () => {
-  it('rejects missing/invalid input', async () => {
-    assert.equal((await call('POST', '/api/feedback', { body: { name: 'A' } })).status, 400);
-    assert.equal((await call('POST', '/api/feedback', { body: { name: 'A', email: 'a@b.co', amenitiesRating: 9, hospitalityRating: 1 } })).status, 400);
-  });
-  it('stores feedback and lists it for the admin', async () => {
-    const r = await call('POST', '/api/feedback', {
-      body: { name: 'Fee Dback', email: 'fb@example.com', amenitiesRating: 5, hospitalityRating: 4, comments: 'Lovely stay' },
+describe('feedback', () => {
+  const send = (changes) =>
+    call('POST', '/api/feedback', {
+      body: { name: 'Zoë', email: 'zoe@example.com', amenitiesRating: 5, hospitalityRating: 4, comments: 'Quiet room', ...changes },
     });
-    assert.equal(r.status, 201);
-    const list = await call('GET', '/api/admin/feedback', { auth: token });
-    assert.equal(list.status, 200);
-    const row = list.json.find((f) => f.email === 'fb@example.com');
-    assert.equal(row.amenities_rating, 5);
-    assert.equal(row.hospitality_rating, 4);
-    assert.equal(row.comments, 'Lovely stay');
+
+  it('reaches the manager', async () => {
+    assert.equal((await send()).status, 201);
+
+    const [row] = (await call('GET', '/api/admin/feedback', { token: admin })).body;
+    assert.deepEqual(
+      [row.name, row.amenities_rating, row.hospitality_rating, row.comments, row.submitted_at],
+      ['Zoë', 5, 4, 'Quiet room', '2027-03-10 12:00:00']
+    );
+  });
+
+  it('needs both ratings, from 1 to 5', async () => {
+    assert.equal((await send({ amenitiesRating: 0 })).status, 400);
+    assert.equal((await send({ hospitalityRating: 6 })).status, 400);
+    assert.equal((await send({ hospitalityRating: undefined })).status, 400);
   });
 });
 
-describe('admin bookings: search, edit, delete', () => {
-  let id;
-  it('search filters work (name, room type incl. legacy spelling, amenity, check-in)', async () => {
-    const created = await call('POST', '/api/bookings', {
-      body: validBooking({ name: 'Zed Unique', roomType: 'Single Bed', checkIn: day(60), checkOut: day(61), amenities: [2] }),
-    });
-    id = created.json.id;
-    const byName = await call('GET', '/api/admin/bookings?name=unique', { auth: token });
-    assert.equal(byName.json.length, 1);
-    assert.equal(byName.json[0].id, id);
-    const byRoom = await call('GET', '/api/admin/bookings?roomType=Twin%20Bed', { auth: token });
-    assert.ok(byRoom.json.length >= 1 && byRoom.json.every((b) => b.room_type === 'Twin Bed'));
-    const byAmenity = await call('GET', '/api/admin/bookings?amenities=Gym&name=Zed', { auth: token });
-    assert.equal(byAmenity.json.length, 1);
-    const byCheckIn = await call('GET', `/api/admin/bookings?checkIn=${day(60)}`, { auth: token });
-    assert.equal(byCheckIn.json.length, 1);
-    const none = await call('GET', '/api/admin/bookings?name=does-not-exist', { auth: token });
-    assert.deepEqual(none.json, []);
+describe('server', () => {
+  it('answers browsers from the allowed address only', async () => {
+    const origin = async (Origin) =>
+      (await call('GET', '/api/health', { headers: { Origin } })).headers.get('access-control-allow-origin');
+
+    assert.equal(await origin('https://allowed.example'), 'https://allowed.example');
+    assert.equal(await origin('https://other.example'), null);
   });
 
-  it('PUT updates whitelisted fields and validates input', async () => {
-    const r = await call('PUT', `/api/admin/bookings/${id}`, {
-      auth: token,
-      body: { customer_name: 'Zed Renamed', total_price: 4321, room_type: 'Double Bed', amenities: [1, 2], id: 999, evil: 'x' },
-    });
-    assert.equal(r.status, 200);
-    const row = (await call('GET', '/api/admin/bookings?name=Renamed', { auth: token })).json[0];
-    assert.equal(row.id, id);
-    assert.equal(Number(row.total_price), 4321);
-    assert.equal(row.room_type, 'Double Bed');
-    assert.deepEqual(row.amenities, [1, 2]);
-    assert.equal((await call('PUT', `/api/admin/bookings/${id}`, { auth: token, body: { evil: 1 } })).status, 400);
-    assert.equal((await call('PUT', `/api/admin/bookings/${id}`, { auth: token, body: { room_type: 'Castle' } })).status, 400);
-    assert.equal((await call('PUT', `/api/admin/bookings/${id}`, { auth: token, body: { check_in_date: day(5), check_out_date: day(4) } })).status, 400);
-    assert.equal((await call('PUT', '/api/admin/bookings/999999', { auth: token, body: { customer_name: 'x' } })).status, 404);
-    assert.equal((await call('PUT', '/api/admin/bookings/abc', { auth: token, body: { customer_name: 'x' } })).status, 400);
+  it('does not tell the outside what went wrong inside', async () => {
+    const broken = { ...store, staysBetween: async () => { throw new Error('ER_ACCESS_DENIED hotel_user@db'); }, ping: async () => { throw new Error('ECONNREFUSED'); } };
+    const app = await listen(createApp({ store: broken, config, logger: { error() {} } }));
+
+    const res = await call('GET', '/api/availability?checkIn=2027-03-20&checkOut=2027-03-21', { to: urlOf(app) });
+    assert.deepEqual([res.status, res.body], [500, { message: 'The server could not finish this request.' }]);
+    assert.equal((await call('GET', '/api/health', { to: urlOf(app) })).status, 503);
+    app.close();
   });
 
-  it('DELETE removes the booking, then 404', async () => {
-    assert.equal((await call('DELETE', `/api/admin/bookings/${id}`, { auth: token })).status, 200);
-    assert.equal((await call('DELETE', `/api/admin/bookings/${id}`, { auth: token })).status, 404);
-    const rows = (await call('GET', '/api/admin/bookings?name=Renamed', { auth: token })).json;
-    assert.equal(rows.length, 0);
-  });
-});
-
-describe('admin analytics', () => {
-  it('GET /api/admin/stats returns weekly sales split and availability', async () => {
-    const r = await call('GET', '/api/admin/stats', { auth: token });
-    assert.equal(r.status, 200);
-    const { weekly, availability } = r.json;
-    assert.ok(weekly.totalSales > 0);
-    assert.equal(weekly.totalSales, weekly.roomSales + weekly.amenitiesSales);
-    assert.equal(Object.keys(availability.byType).length, 4);
-    const sum = Object.values(availability.byType).reduce((a, b) => a + b, 0);
-    // Per-type counts are clamped at 0 (future bookings of a sold-out type), so the sum can exceed the global figure.
-    assert.ok(sum >= availability.roomsAvailable);
-  });
-
-  it('GET /api/admin/amenities/stats totals per amenity', async () => {
-    const all = (await call('GET', '/api/admin/bookings', { auth: token })).json;
-    const expect = { Spa: 0, Gym: 0, Breakfast: 0, 'Airport Transfer': 0 };
-    const names = { 1: 'Spa', 2: 'Gym', 3: 'Breakfast', 4: 'Airport Transfer' };
-    const prices = { 1: 1500, 2: 800, 3: 900, 4: 2000 };
-    for (const b of all) for (const a of b.amenities) expect[names[a]] += prices[a];
-    const r = await call('GET', '/api/admin/amenities/stats', { auth: token });
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.json.breakdown, expect);
-    assert.equal(r.json.total, Object.values(expect).reduce((a, b) => a + b, 0));
-    assert.ok(r.json.total > 0);
-  });
-
-  it('GET /api/admin/amenities/bookings lists bookings for one amenity', async () => {
-    const r = await call('GET', '/api/admin/amenities/bookings?amenity=Airport%20Transfer', { auth: token });
-    assert.equal(r.status, 200);
-    assert.ok(r.json.length >= 1);
-    assert.equal(r.json[0].amenity_cost, 2000);
-    assert.match(r.json[0].check_in_date, /^\d{4}-\d{2}-\d{2}$/);
-    const unknown = await call('GET', '/api/admin/amenities/bookings?amenity=Nope', { auth: token });
-    assert.deepEqual(unknown.json, []);
+  it('does not start without its secrets, or with the example values in production', () => {
+    assert.throws(() => loadConfig({}), /JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD/);
+    assert.throws(() => loadConfig({ ...ENV, NODE_ENV: 'production', ADMIN_PASSWORD: 'replace_with_a_strong_password' }), /ADMIN_PASSWORD/);
+    assert.throws(() => loadConfig({ ...ENV, NODE_ENV: 'production', JWT_SECRET: 'short' }), /32/);
   });
 });

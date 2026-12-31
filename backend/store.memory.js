@@ -1,118 +1,112 @@
-// backend/store.memory.js
-// In-memory implementation of the same store interface as store.mysql.js.
-// Used by the automated tests so they run without MySQL (CI, laptops without Docker).
-import { roomTypeVariants } from './pricing.js';
+// Keeps bookings and feedback in memory. The API tests use it as it is, the demo mode in the browser
+// passes `read` and `write` so that the data survives a reload.
+import { freeRooms, isDifferentStay } from './pricing.js';
 
-const pad = (n) => String(n).padStart(2, '0');
-const fmtDateTime = (d) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-const today = () => fmtDateTime(new Date()).slice(0, 10);
+export const emptyData = () => ({ nextBookingId: 1, nextFeedbackId: 1, bookings: [], feedback: [] });
 
-export function createMemoryStore() {
-  let bookings = [];
-  let feedback = [];
-  let nextBookingId = 1;
-  let nextFeedbackId = 1;
+const newestFirst = (key) => (a, b) => b[key].localeCompare(a[key]) || b.id - a.id;
+const contains = (text, part) => text.toLowerCase().includes(part.toLowerCase());
+
+export function createMemoryStore({ kind = 'memory', read, write } = {}) {
+  let memory = emptyData();
+  const load = read ?? (() => memory);
+  const save = write ?? ((data) => { memory = data; });
+
+  const overlapping = (data, checkIn, checkOut) =>
+    data.bookings.filter((b) => b.check_in_date < checkOut && b.check_out_date > checkIn);
+
+  const hasFreeRoom = (data, roomType, checkIn, checkOut, exceptId) => {
+    const stays = overlapping(data, checkIn, checkOut).filter((b) => b.room_type === roomType && b.id !== exceptId);
+    return freeRooms(roomType, stays, checkIn, checkOut) > 0;
+  };
 
   return {
-    kind: 'memory',
+    kind,
     async ping() {},
 
+    // Check and insert happen without an await in between, so no other booking can slip in.
     async insertBooking(b) {
-      const row = {
-        id: nextBookingId++,
+      const data = load();
+      if (!hasFreeRoom(data, b.roomType, b.checkIn, b.checkOut)) return null;
+      const id = data.nextBookingId++;
+      data.bookings.push({
+        id,
         customer_name: b.name,
         customer_email: b.email,
         customer_phone: b.phone,
         room_type: b.roomType,
         check_in_date: b.checkIn,
         check_out_date: b.checkOut,
-        total_price: Number(b.totalPrice),
-        amenities: [...b.amenities],
-        booking_date: fmtDateTime(new Date()),
-      };
-      bookings.push(row);
-      return row.id;
+        total_price: b.total,
+        amenities: b.amenities,
+        booking_date: b.bookedAt,
+      });
+      save(data);
+      return id;
     },
 
-    async countOverlapping(roomType, checkIn, checkOut) {
-      const variants = roomTypeVariants(roomType);
-      return bookings.filter(
-        (r) => variants.includes(r.room_type) && r.check_in_date < checkOut && r.check_out_date > checkIn
-      ).length;
+    async staysBetween(checkIn, checkOut) {
+      return overlapping(load(), checkIn, checkOut);
     },
 
     async searchBookings(f) {
-      let rows = bookings.filter((r) => {
-        const has = (hay, needle) => String(hay).toLowerCase().includes(String(needle).toLowerCase());
-        if (f.name && !has(r.customer_name, f.name)) return false;
-        if (f.email && !has(r.customer_email, f.email)) return false;
-        if (f.phone && !has(r.customer_phone, f.phone)) return false;
-        if (f.roomTypes && f.roomTypes.length && !f.roomTypes.includes(r.room_type)) return false;
-        if (f.checkIn && r.check_in_date !== f.checkIn) return false;
-        if (f.checkOut && r.check_out_date !== f.checkOut) return false;
-        if (f.bookingDate && r.booking_date.slice(0, 10) !== f.bookingDate) return false;
-        if (f.amenityId && !r.amenities.includes(Number(f.amenityId))) return false;
-        return true;
-      });
-      rows = rows.sort((a, b) => (a.booking_date < b.booking_date ? 1 : a.booking_date > b.booking_date ? -1 : b.id - a.id));
-      return rows.map((r) => ({ ...r, amenities: [...r.amenities] }));
+      return load()
+        .bookings.filter(
+          (b) =>
+            (!f.name || contains(b.customer_name, f.name)) &&
+            (!f.email || contains(b.customer_email, f.email)) &&
+            (!f.phone || contains(b.customer_phone, f.phone)) &&
+            (!f.roomType || b.room_type === f.roomType) &&
+            (!f.checkIn || b.check_in_date === f.checkIn) &&
+            (!f.checkOut || b.check_out_date === f.checkOut) &&
+            (!f.bookingDate || b.booking_date.startsWith(f.bookingDate)) &&
+            (!f.amenity || b.amenities.includes(f.amenity))
+        )
+        .sort(newestFirst('booking_date'));
     },
 
-    async updateBooking(id, fields) {
-      const row = bookings.find((r) => r.id === Number(id));
-      if (!row) return 0;
-      for (const [k, v] of Object.entries(fields)) {
-        if (v === undefined) continue;
-        row[k] = k === 'amenities' ? [...v] : k === 'total_price' ? Number(v) : v;
+    async updateBooking(id, revise) {
+      const data = load();
+      const row = data.bookings.find((b) => b.id === id);
+      if (!row) return 'missing';
+      const changes = revise(row);
+      const next = { ...row, ...changes };
+      if (isDifferentStay(row, changes) && !hasFreeRoom(data, next.room_type, next.check_in_date, next.check_out_date, id)) {
+        return 'sold out';
       }
-      return 1;
+      Object.assign(row, changes);
+      save(data);
+      return 'saved';
     },
 
     async deleteBooking(id) {
-      const before = bookings.length;
-      bookings = bookings.filter((r) => r.id !== Number(id));
-      return before - bookings.length;
+      const data = load();
+      const left = data.bookings.filter((b) => b.id !== id);
+      const found = left.length < data.bookings.length;
+      save({ ...data, bookings: left });
+      return found;
     },
 
-    async weeklyBookings() {
-      const cutoff = Date.now() - 7 * 86400000;
-      return bookings
-        .filter((r) => new Date(r.booking_date.replace(' ', 'T')).getTime() >= cutoff)
-        .map((r) => ({ id: r.id, total_price: r.total_price, amenities: [...r.amenities], room_type: r.room_type }));
-    },
-
-    async activeCountsByType() {
-      const t = today();
-      const counts = {};
-      for (const r of bookings) if (r.check_out_date >= t) counts[r.room_type] = (counts[r.room_type] || 0) + 1;
-      return Object.entries(counts).map(([room_type, cnt]) => ({ room_type, cnt }));
-    },
-
-    async amenityColumn() {
-      return bookings.map((r) => ({ amenities: [...r.amenities] }));
-    },
-
-    async bookingsForAmenityReport() {
-      return [...bookings]
-        .sort((a, b) => (a.booking_date < b.booking_date ? 1 : a.booking_date > b.booking_date ? -1 : b.id - a.id))
-        .map((r) => ({ ...r, amenities: [...r.amenities] }));
+    async bookingsSince(time) {
+      return load().bookings.filter((b) => b.booking_date >= time);
     },
 
     async insertFeedback(f) {
-      feedback.push({
-        id: nextFeedbackId++,
+      const data = load();
+      data.feedback.push({
+        id: data.nextFeedbackId++,
         name: f.name,
         email: f.email,
         amenities_rating: f.amenitiesRating,
         hospitality_rating: f.hospitalityRating,
-        comments: f.comments || null,
-        submitted_at: fmtDateTime(new Date()),
+        comments: f.comments,
+        submitted_at: f.submittedAt,
       });
+      save(data);
     },
 
     async listFeedback() {
-      return [...feedback].sort((a, b) => b.id - a.id);
+      return [...load().feedback].sort(newestFirst('submitted_at'));
     },
 
     async close() {},

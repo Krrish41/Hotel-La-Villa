@@ -1,8 +1,7 @@
-// backend/pricing.js
-// Single source of truth for room rates, capacities and price calculation.
-// Prices are computed on the server; the price sent by the client is ignored.
+// Room rates, room counts and price calculation. The server and the demo mode in the browser both use this file.
+import { nightsBetween, parseDate } from './dates.js';
 
-// Nightly rate (INR) per room type.
+// INR per night.
 export const ROOM_RATES = {
   'Single Bed': 3000,
   'Double Bed': 5000,
@@ -10,109 +9,64 @@ export const ROOM_RATES = {
   'Four Bed Suite': 12000,
 };
 
-// Number of physical rooms per type.
 export const ROOM_CAPACITY = {
   'Single Bed': 50,
-  'Twin Bed': 20,
   'Double Bed': 20,
+  'Twin Bed': 20,
   'Four Bed Suite': 10,
 };
 
-// Amenity prices (INR, charged once per stay).
-export const AMENITY_PRICES_INR = {
-  1: 1500, // Spa Access
-  2: 800, // Gym Access
-  3: 900, // Breakfast
-  4: 2000, // Airport Transfer
-};
-
-export const AMENITY_NAMES = {
-  1: 'Spa',
-  2: 'Gym',
-  3: 'Breakfast',
-  4: 'Airport Transfer',
-};
+// INR per stay.
+export const AMENITIES = [
+  { id: 1, name: 'Spa', price: 1500 },
+  { id: 2, name: 'Gym', price: 800 },
+  { id: 3, name: 'Breakfast', price: 900 },
+  { id: 4, name: 'Airport Transfer', price: 2000 },
+];
 
 export const MAX_NIGHTS = 60;
 
-// Legacy / UI spellings -> canonical key. 'Twin Bed Delux' is what bookpage2 used to send.
-const ROOM_ALIASES = {
-  'twin bed delux': 'Twin Bed',
-  'twin bed deluxe': 'Twin Bed',
-};
+export const amenityPrice = (id) => AMENITIES.find((a) => a.id === id)?.price ?? 0;
 
 export function normalizeRoomType(value) {
   if (typeof value !== 'string') return null;
   const key = value.trim().toLowerCase();
-  if (ROOM_ALIASES[key]) return ROOM_ALIASES[key];
-  return Object.keys(ROOM_RATES).find((k) => k.toLowerCase() === key) || null;
+  return Object.keys(ROOM_RATES).find((type) => type.toLowerCase() === key) ?? null;
 }
 
-// Every stored spelling that maps to a canonical room type (for SQL IN (...) lookups).
-export function roomTypeVariants(canonical) {
-  const variants = [canonical];
-  for (const [alias, target] of Object.entries(ROOM_ALIASES)) {
-    if (target === canonical) variants.push(alias.replace(/\b\w/g, (c) => c.toUpperCase()));
-  }
-  return variants;
-}
-
-// Parses 'YYYY-MM-DD' (an ISO timestamp is accepted, only its date part is used).
-// Returns the date as 'YYYY-MM-DD' or null when invalid.
-export function parseDateOnly(value) {
-  if (typeof value !== 'string') return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-  return `${m[1]}-${m[2]}-${m[3]}`;
-}
-
-export function nightsBetween(checkIn, checkOut) {
-  const a = Date.parse(`${checkIn}T00:00:00Z`);
-  const b = Date.parse(`${checkOut}T00:00:00Z`);
-  return Math.round((b - a) / 86400000);
-}
-
+// Returns sorted ids without duplicates, or null if one of them doesn't exist.
 export function normalizeAmenities(value) {
   if (value == null) return [];
   if (!Array.isArray(value)) return null;
-  const ids = [];
-  for (const raw of value) {
-    const id = Number(raw);
-    if (!Number.isInteger(id) || !AMENITY_PRICES_INR[id]) return null;
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return ids.sort((x, y) => x - y);
+  if (!value.every((id) => AMENITIES.some((a) => a.id === id))) return null;
+  return [...new Set(value)].sort((a, b) => a - b);
 }
 
-// Returns { ok: true, quote } or { ok: false, message }.
+// Returns { quote } or { problem }.
 export function buildQuote({ roomType, checkIn, checkOut, amenities }) {
   const room = normalizeRoomType(roomType);
-  if (!room) return { ok: false, message: `Unknown room type. Choose one of: ${Object.keys(ROOM_RATES).join(', ')}.` };
-  const inDate = parseDateOnly(checkIn);
-  const outDate = parseDateOnly(checkOut);
-  if (!inDate || !outDate) return { ok: false, message: 'Dates must be in YYYY-MM-DD format.' };
-  const nights = nightsBetween(inDate, outDate);
-  if (nights < 1) return { ok: false, message: 'Check-out must be after check-in.' };
-  if (nights > MAX_NIGHTS) return { ok: false, message: `Maximum stay is ${MAX_NIGHTS} nights.` };
+  if (!room) return { problem: `Unknown room type. Choose one of: ${Object.keys(ROOM_RATES).join(', ')}.` };
+  if (!parseDate(checkIn) || !parseDate(checkOut)) return { problem: 'Dates must exist and look like 2027-03-31.' };
+  const nights = nightsBetween(checkIn, checkOut);
+  if (nights < 1) return { problem: 'Check-out must be after check-in.' };
+  if (nights > MAX_NIGHTS) return { problem: `The longest stay is ${MAX_NIGHTS} nights.` };
   const ids = normalizeAmenities(amenities);
-  if (!ids) return { ok: false, message: 'Invalid amenities. Use an array of ids 1-4.' };
+  if (!ids) return { problem: 'Unknown amenity. Send a list of ids from 1 to 4.' };
 
-  const roomCharge = ROOM_RATES[room] * nights;
-  const amenityCharge = ids.reduce((sum, id) => sum + AMENITY_PRICES_INR[id], 0);
-  return {
-    ok: true,
-    quote: {
-      roomType: room,
-      checkIn: inDate,
-      checkOut: outDate,
-      nights,
-      amenities: ids,
-      roomCharge,
-      amenityCharge,
-      total: roomCharge + amenityCharge,
-    },
-  };
+  const total = ROOM_RATES[room] * nights + ids.reduce((sum, id) => sum + amenityPrice(id), 0);
+  return { quote: { roomType: room, checkIn, checkOut, nights, amenities: ids, total } };
 }
+
+// The most rooms these stays need on any one night from checkIn up to checkOut.
+// A guest who leaves on the day another one arrives doesn't count for that night.
+export function busiestNight(stays, checkIn, checkOut) {
+  const arrivals = stays.map((s) => s.check_in_date).filter((d) => d > checkIn && d < checkOut);
+  const roomsOn = (night) => stays.filter((s) => s.check_in_date <= night && s.check_out_date > night).length;
+  return Math.max(...[checkIn, ...arrivals].map(roomsOn));
+}
+
+export const freeRooms = (roomType, stays, checkIn, checkOut) =>
+  Math.max(ROOM_CAPACITY[roomType] - busiestNight(stays, checkIn, checkOut), 0);
+
+export const isDifferentStay = (row, changes) =>
+  ['room_type', 'check_in_date', 'check_out_date'].some((key) => changes[key] !== undefined && changes[key] !== row[key]);

@@ -1,23 +1,46 @@
-// backend/store.mysql.js
-// MySQL-backed data access. All values are bound with ? placeholders.
 import mysql from 'mysql2/promise';
-import { roomTypeVariants } from './pricing.js';
+import { freeRooms, isDifferentStay } from './pricing.js';
+
+const EDITABLE = [
+  'customer_name', 'customer_email', 'customer_phone', 'room_type',
+  'check_in_date', 'check_out_date', 'total_price', 'amenities',
+];
 
 export function createPool(dbConfig) {
   return mysql.createPool({
     ...dbConfig,
-    dateStrings: true, // DATE/DATETIME come back as 'YYYY-MM-DD' / 'YYYY-MM-DD HH:MM:SS'
-    decimalNumbers: true, // DECIMAL(10,2) -> JS number
-    waitForConnections: true,
-    connectionLimit: 10,
+    dateStrings: true, // DATE as 'YYYY-MM-DD', DATETIME as 'YYYY-MM-DD HH:MM:SS'
+    decimalNumbers: true,
   });
 }
 
 export function createMysqlStore(pool) {
-  const ALLOWED_UPDATE_COLUMNS = [
-    'customer_name', 'customer_email', 'customer_phone', 'room_type',
-    'check_in_date', 'check_out_date', 'total_price', 'amenities',
-  ];
+  async function transaction(work) {
+    const db = await pool.getConnection();
+    try {
+      await db.beginTransaction();
+      const result = await work(db);
+      await db.commit();
+      return result;
+    } catch (error) {
+      await db.rollback();
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+
+  // Locks the room type until the transaction ends, so two guests can't both get the last room.
+  // The lock has to come first: a snapshot taken before it would miss a booking that was just saved.
+  async function hasFreeRoom(db, roomType, checkIn, checkOut, exceptId = 0) {
+    await db.execute('SELECT name FROM room_types WHERE name = ? FOR UPDATE', [roomType]);
+    const [stays] = await db.execute(
+      `SELECT check_in_date, check_out_date FROM bookings
+       WHERE room_type = ? AND check_in_date < ? AND check_out_date > ? AND id <> ?`,
+      [roomType, checkOut, checkIn, exceptId]
+    );
+    return freeRooms(roomType, stays, checkIn, checkOut) > 0;
+  }
 
   return {
     kind: 'mysql',
@@ -26,114 +49,93 @@ export function createMysqlStore(pool) {
       await pool.query('SELECT 1');
     },
 
+    // Returns the id of the new booking, or null if the room type is sold out.
     async insertBooking(b) {
-      const [result] = await pool.execute(
-        `INSERT INTO bookings
-         (customer_name, customer_email, customer_phone, room_type, check_in_date, check_out_date, total_price, amenities, booking_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-        [b.name, b.email, b.phone, b.roomType, b.checkIn, b.checkOut, b.totalPrice, JSON.stringify(b.amenities)]
-      );
-      return result.insertId;
+      return transaction(async (db) => {
+        if (!(await hasFreeRoom(db, b.roomType, b.checkIn, b.checkOut))) return null;
+        const [result] = await db.execute(
+          `INSERT INTO bookings
+           (customer_name, customer_email, customer_phone, room_type, check_in_date, check_out_date, total_price, amenities, booking_date)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [b.name, b.email, b.phone, b.roomType, b.checkIn, b.checkOut, b.total, JSON.stringify(b.amenities), b.bookedAt]
+        );
+        return result.insertId;
+      });
     },
 
-    // Number of bookings of this room type whose stay overlaps [checkIn, checkOut).
-    async countOverlapping(roomType, checkIn, checkOut) {
-      const variants = roomTypeVariants(roomType);
-      const marks = variants.map(() => '?').join(', ');
+    async staysBetween(checkIn, checkOut) {
       const [rows] = await pool.execute(
-        `SELECT COUNT(*) AS cnt FROM bookings
-         WHERE room_type IN (${marks}) AND check_in_date < ? AND check_out_date > ?`,
-        [...variants, checkOut, checkIn]
+        'SELECT room_type, check_in_date, check_out_date FROM bookings WHERE check_in_date < ? AND check_out_date > ?',
+        [checkOut, checkIn]
       );
-      return Number(rows[0]?.cnt || 0);
-    },
-
-    async searchBookings(f) {
-      let sql = 'SELECT * FROM bookings';
-      const where = [];
-      const params = [];
-      if (f.name) { where.push('customer_name LIKE ?'); params.push(`%${f.name}%`); }
-      if (f.email) { where.push('customer_email LIKE ?'); params.push(`%${f.email}%`); }
-      if (f.phone) { where.push('customer_phone LIKE ?'); params.push(`%${f.phone}%`); }
-      if (f.roomTypes && f.roomTypes.length) {
-        where.push(`room_type IN (${f.roomTypes.map(() => '?').join(', ')})`);
-        params.push(...f.roomTypes);
-      }
-      if (f.checkIn) { where.push('check_in_date = ?'); params.push(f.checkIn); }
-      if (f.checkOut) { where.push('check_out_date = ?'); params.push(f.checkOut); }
-      if (f.bookingDate) { where.push('DATE(booking_date) = ?'); params.push(f.bookingDate); }
-      if (f.amenityId) { where.push('JSON_CONTAINS(amenities, ?)'); params.push(String(f.amenityId)); }
-      if (where.length) sql += ' WHERE ' + where.join(' AND ');
-      sql += ' ORDER BY booking_date DESC, id DESC';
-      const [rows] = await pool.execute(sql, params);
       return rows;
     },
 
-    // fields: object keyed by column name (already validated). Returns affected rows.
-    async updateBooking(id, fields) {
-      const sets = [];
-      const params = [];
-      for (const key of ALLOWED_UPDATE_COLUMNS) {
-        if (fields[key] !== undefined) {
-          sets.push(`${key} = ?`);
-          params.push(key === 'amenities' ? JSON.stringify(fields[key]) : fields[key]);
+    async searchBookings(f) {
+      const conditions = [
+        [f.name, 'LOCATE(?, customer_name) > 0'],
+        [f.email, 'LOCATE(?, customer_email) > 0'],
+        [f.phone, 'LOCATE(?, customer_phone) > 0'],
+        [f.roomType, 'room_type = ?'],
+        [f.checkIn, 'check_in_date = ?'],
+        [f.checkOut, 'check_out_date = ?'],
+        [f.bookingDate, 'DATE(booking_date) = ?'],
+        [f.amenity && String(f.amenity), 'JSON_CONTAINS(amenities, ?)'],
+      ].filter(([value]) => value);
+      const where = conditions.length ? `WHERE ${conditions.map(([, sql]) => sql).join(' AND ')}` : '';
+      const [rows] = await pool.execute(
+        `SELECT id, customer_name, customer_email, customer_phone, room_type, check_in_date, check_out_date,
+                total_price, amenities, booking_date
+         FROM bookings ${where} ORDER BY booking_date DESC, id DESC`,
+        conditions.map(([value]) => value)
+      );
+      return rows;
+    },
+
+    // `revise` gets the saved booking and returns the columns to change. Returns 'saved', 'missing' or 'sold out'.
+    async updateBooking(id, revise) {
+      return transaction(async (db) => {
+        const [[row]] = await db.execute(
+          `SELECT id, room_type, check_in_date, check_out_date, total_price, amenities
+           FROM bookings WHERE id = ? FOR UPDATE`,
+          [id]
+        );
+        if (!row) return 'missing';
+        const changes = revise(row);
+        const next = { ...row, ...changes };
+        if (isDifferentStay(row, changes) && !(await hasFreeRoom(db, next.room_type, next.check_in_date, next.check_out_date, id))) {
+          return 'sold out';
         }
-      }
-      if (!sets.length) return 0;
-      params.push(id);
-      const [result] = await pool.execute(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ?`, params);
-      return result.affectedRows;
+        const columns = EDITABLE.filter((column) => changes[column] !== undefined);
+        const values = columns.map((column) => (column === 'amenities' ? JSON.stringify(changes.amenities) : changes[column]));
+        await db.execute(`UPDATE bookings SET ${columns.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...values, id]);
+        return 'saved';
+      });
     },
 
     async deleteBooking(id) {
       const [result] = await pool.execute('DELETE FROM bookings WHERE id = ?', [id]);
-      return result.affectedRows;
+      return result.affectedRows > 0;
     },
 
-    async weeklyBookings() {
-      const [rows] = await pool.execute(
-        `SELECT id, total_price, amenities, room_type
-         FROM bookings
-         WHERE booking_date >= DATE_SUB(NOW(), INTERVAL 7 DAY)`
-      );
-      return rows;
-    },
-
-    // [{ room_type, cnt }] for bookings that have not checked out yet.
-    async activeCountsByType() {
-      const [rows] = await pool.execute(
-        `SELECT room_type, COUNT(*) AS cnt
-         FROM bookings
-         WHERE DATE(check_out_date) >= CURDATE()
-         GROUP BY room_type`
-      );
-      return rows.map((r) => ({ room_type: r.room_type, cnt: Number(r.cnt) }));
-    },
-
-    async amenityColumn() {
-      const [rows] = await pool.execute('SELECT amenities FROM bookings WHERE amenities IS NOT NULL');
-      return rows;
-    },
-
-    async bookingsForAmenityReport() {
-      const [rows] = await pool.execute(
-        `SELECT id, customer_name, booking_date, check_in_date, check_out_date, amenities, total_price
-         FROM bookings
-         ORDER BY COALESCE(booking_date, check_in_date) DESC, id DESC`
-      );
+    async bookingsSince(time) {
+      const [rows] = await pool.execute('SELECT total_price, amenities FROM bookings WHERE booking_date >= ?', [time]);
       return rows;
     },
 
     async insertFeedback(f) {
       await pool.execute(
-        `INSERT INTO feedback (name, email, amenities_rating, hospitality_rating, comments)
-         VALUES (?, ?, ?, ?, ?)`,
-        [f.name, f.email, f.amenitiesRating, f.hospitalityRating, f.comments || null]
+        `INSERT INTO feedback (name, email, amenities_rating, hospitality_rating, comments, submitted_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [f.name, f.email, f.amenitiesRating, f.hospitalityRating, f.comments, f.submittedAt]
       );
     },
 
     async listFeedback() {
-      const [rows] = await pool.execute('SELECT * FROM feedback ORDER BY submitted_at DESC, id DESC');
+      const [rows] = await pool.execute(
+        `SELECT id, name, email, amenities_rating, hospitality_rating, comments, submitted_at
+         FROM feedback ORDER BY submitted_at DESC, id DESC`
+      );
       return rows;
     },
 

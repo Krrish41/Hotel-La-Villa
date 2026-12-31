@@ -1,0 +1,264 @@
+// What each endpoint checks and answers. app.js serves these routes with Express,
+// src/demoServer.js serves the same ones inside the browser.
+import { addDays, formatDate, formatDateTime, nightsBetween, parseDate } from './dates.js';
+import {
+  AMENITIES,
+  ROOM_CAPACITY,
+  amenityPrice,
+  buildQuote,
+  freeRooms,
+  isDifferentStay,
+  normalizeAmenities,
+  normalizeRoomType,
+} from './pricing.js';
+
+const STAFF = 200;
+const STAFF_PER_ROOM = 2;
+const MAX_PRICE = 99999999.99; // DECIMAL(10,2) in schema.sql
+
+export class RequestError extends Error {
+  constructor(status, message, options) {
+    super(message, options);
+    this.status = status;
+  }
+}
+
+const refuse = (message, status = 400) => {
+  throw new RequestError(status, message);
+};
+
+function readText(value, label, maxLength) {
+  if (typeof value !== 'string' || !value.trim()) refuse(`${label} is missing.`);
+  const text = value.trim();
+  if (text.length > maxLength) refuse(`${label} can have at most ${maxLength} characters.`);
+  return text;
+}
+
+const readName = (value) => readText(value, 'Name', 120);
+
+function readEmail(value) {
+  const email = readText(value, 'Email', 255);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) refuse('The email address is not complete.');
+  return email;
+}
+
+function readPhone(value) {
+  const phone = readText(value, 'Phone number', 32);
+  if (!/^\+?[\d\s-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7) {
+    refuse('The phone number needs at least 7 digits.');
+  }
+  return phone;
+}
+
+const readDate = (value, label) => parseDate(value) ?? refuse(`${label} must be a date like 2027-03-31.`);
+
+const readRoomType = (value) => normalizeRoomType(value) ?? refuse('Unknown room type.');
+
+const readAmenities = (value) => normalizeAmenities(value) ?? refuse('Unknown amenity. Send a list of ids from 1 to 4.');
+
+function readPrice(value) {
+  if (typeof value !== 'number' || !(value >= 0 && value <= MAX_PRICE)) refuse('The total price must be a number from 0.');
+  return value;
+}
+
+function readRating(value) {
+  if (!Number.isInteger(value) || value < 1 || value > 5) refuse('Give both ratings, from 1 to 5 stars.');
+  return value;
+}
+
+function readId(value) {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id < 1) refuse('Invalid booking id.');
+  return id;
+}
+
+const EDITABLE = {
+  customer_name: readName,
+  customer_email: readEmail,
+  customer_phone: readPhone,
+  room_type: readRoomType,
+  check_in_date: (value) => readDate(value, 'Check-in'),
+  check_out_date: (value) => readDate(value, 'Check-out'),
+  amenities: readAmenities,
+  total_price: readPrice,
+};
+
+const FILTERS = {
+  name: String,
+  email: String,
+  phone: String,
+  roomType: readRoomType,
+  checkIn: (value) => readDate(value, 'Check-in'),
+  checkOut: (value) => readDate(value, 'Check-out'),
+  bookingDate: (value) => readDate(value, 'Booking date'),
+  amenity: (value) => AMENITIES.find((a) => a.name === value)?.id ?? refuse('Unknown amenity.'),
+};
+
+const readGiven = (readers, input) =>
+  Object.fromEntries(
+    Object.entries(readers)
+      .filter(([key]) => input[key] !== undefined && input[key] !== '')
+      .map(([key, read]) => [key, read(input[key])])
+  );
+
+const soldOut = (roomType) => refuse(`No ${roomType} room is free on every night of this stay.`, 409);
+
+const amenityIncome = (bookings) =>
+  bookings.reduce((sum, b) => sum + b.amenities.reduce((s, id) => s + amenityPrice(id), 0), 0);
+
+// `clock` returns the current time as a Date. Tests pass a fixed one.
+export function createRoutes({ store, clock = () => new Date() }) {
+  const today = () => formatDate(clock());
+
+  async function health() {
+    try {
+      await store.ping();
+    } catch (cause) {
+      throw new RequestError(503, 'The database does not answer.', { cause });
+    }
+    return { status: 200, body: { status: 'ok', store: store.kind } };
+  }
+
+  async function availability({ query }) {
+    const checkIn = readDate(query.checkIn, 'Check-in');
+    const checkOut = readDate(query.checkOut, 'Check-out');
+    if (nightsBetween(checkIn, checkOut) < 1) refuse('Check-out must be after check-in.');
+    const stays = await store.staysBetween(checkIn, checkOut);
+    const free = Object.keys(ROOM_CAPACITY).map((type) => [
+      type,
+      freeRooms(type, stays.filter((s) => s.room_type === type), checkIn, checkOut),
+    ]);
+    return { status: 200, body: { checkIn, checkOut, free: Object.fromEntries(free) } };
+  }
+
+  async function createBooking({ body }) {
+    const guest = { name: readName(body.name), email: readEmail(body.email), phone: readPhone(body.phone) };
+    const { quote, problem } = buildQuote(body);
+    if (problem) refuse(problem);
+    // One day of tolerance, because it can still be yesterday where the guest is.
+    if (quote.checkIn < formatDate(addDays(clock(), -1))) refuse('The check-in date is in the past.');
+
+    const id = await store.insertBooking({ ...guest, ...quote, bookedAt: formatDateTime(clock()) });
+    if (id === null) soldOut(quote.roomType);
+    const { roomType, nights, total } = quote;
+    return { status: 201, body: { id, roomType, nights, totalPrice: total } };
+  }
+
+  async function createFeedback({ body }) {
+    await store.insertFeedback({
+      name: readName(body.name),
+      email: readEmail(body.email),
+      amenitiesRating: readRating(body.amenitiesRating),
+      hospitalityRating: readRating(body.hospitalityRating),
+      comments: body.comments ? readText(body.comments, 'The comment', 2000) : null,
+      submittedAt: formatDateTime(clock()),
+    });
+    return { status: 201, body: { message: 'Feedback saved.' } };
+  }
+
+  async function listBookings({ query }) {
+    return { status: 200, body: await store.searchBookings(readGiven(FILTERS, query)) };
+  }
+
+  // Only the fields that are sent change. A new stay or new amenities also get a new price,
+  // unless the manager sends one.
+  async function updateBooking({ params, body }) {
+    const id = readId(params.id);
+    const fields = Object.fromEntries(
+      Object.entries(EDITABLE).filter(([key]) => body[key] !== undefined).map(([key, read]) => [key, read(body[key])])
+    );
+    if (Object.keys(fields).length === 0) refuse('Nothing to change.');
+
+    const revise = (row) => {
+      if (!isDifferentStay(row, fields) && !fields.amenities) return fields;
+      const next = { ...row, ...fields };
+      const { quote, problem } = buildQuote({
+        roomType: next.room_type,
+        checkIn: next.check_in_date,
+        checkOut: next.check_out_date,
+        amenities: next.amenities,
+      });
+      if (problem) refuse(problem);
+      return { total_price: quote.total, ...fields };
+    };
+    const result = await store.updateBooking(id, revise);
+    if (result === 'missing') refuse('Booking not found.', 404);
+    if (result === 'sold out') refuse('No room of this type is free on every night of the new stay.', 409);
+    return { status: 200, body: { message: 'Booking saved.' } };
+  }
+
+  async function deleteBooking({ params }) {
+    if (!(await store.deleteBooking(readId(params.id)))) refuse('Booking not found.', 404);
+    return { status: 200, body: { message: 'Booking deleted.' } };
+  }
+
+  async function stats() {
+    const tomorrow = formatDate(addDays(clock(), 1));
+    const [week, tonight] = await Promise.all([
+      store.bookingsSince(formatDateTime(addDays(clock(), -7))),
+      store.staysBetween(today(), tomorrow),
+    ]);
+    const totalSales = week.reduce((sum, b) => sum + b.total_price, 0);
+    const amenitiesSales = Math.min(amenityIncome(week), totalSales);
+    const byType = Object.fromEntries(
+      Object.entries(ROOM_CAPACITY).map(([type, rooms]) => [
+        type,
+        Math.max(rooms - tonight.filter((s) => s.room_type === type).length, 0),
+      ])
+    );
+    return {
+      status: 200,
+      body: {
+        weekly: { totalSales, amenitiesSales, roomSales: totalSales - amenitiesSales },
+        availability: {
+          roomsAvailable: Object.values(byType).reduce((a, b) => a + b, 0),
+          staffAvailable: Math.max(STAFF - tonight.length * STAFF_PER_ROOM, 0),
+          byType,
+        },
+      },
+    };
+  }
+
+  async function amenityStats() {
+    const bookings = await store.searchBookings({});
+    const breakdown = Object.fromEntries(
+      AMENITIES.map(({ id, name, price }) => [name, price * bookings.filter((b) => b.amenities.includes(id)).length])
+    );
+    return { status: 200, body: { total: amenityIncome(bookings), breakdown } };
+  }
+
+  async function amenityBookings({ query }) {
+    const { amenity } = readGiven({ amenity: FILTERS.amenity }, query);
+    if (!amenity) refuse('Name an amenity.');
+    const bookings = await store.searchBookings({ amenity });
+    return {
+      status: 200,
+      body: bookings.map((b) => ({
+        id: b.id,
+        customer_name: b.customer_name,
+        booking_date: b.booking_date.slice(0, 10),
+        check_in_date: b.check_in_date,
+        check_out_date: b.check_out_date,
+        amenity_cost: amenityPrice(amenity),
+      })),
+    };
+  }
+
+  async function listFeedback() {
+    return { status: 200, body: await store.listFeedback() };
+  }
+
+  return [
+    { method: 'GET', path: '/api/health', handle: health },
+    { method: 'GET', path: '/api/availability', handle: availability },
+    { method: 'POST', path: '/api/bookings', handle: createBooking },
+    { method: 'POST', path: '/api/feedback', handle: createFeedback },
+    { method: 'GET', path: '/api/admin/bookings', admin: true, handle: listBookings },
+    { method: 'PUT', path: '/api/admin/bookings/:id', admin: true, handle: updateBooking },
+    { method: 'DELETE', path: '/api/admin/bookings/:id', admin: true, handle: deleteBooking },
+    { method: 'GET', path: '/api/admin/stats', admin: true, handle: stats },
+    { method: 'GET', path: '/api/admin/feedback', admin: true, handle: listFeedback },
+    { method: 'GET', path: '/api/admin/amenities/stats', admin: true, handle: amenityStats },
+    { method: 'GET', path: '/api/admin/amenities/bookings', admin: true, handle: amenityBookings },
+  ];
+}
