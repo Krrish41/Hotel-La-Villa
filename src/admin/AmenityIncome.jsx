@@ -4,6 +4,7 @@ import { AMENITIES } from '../../backend/pricing.js';
 import { useApi } from '../api.js';
 import { formatDay, formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
+import { ExtrasDonut } from './Donut.jsx';
 import Loaded from './Loaded.jsx';
 import ShowMore, { PAGE_SIZE } from './ShowMore.jsx';
 
@@ -59,38 +60,41 @@ export default function AmenityIncome() {
       <h1>Extras</h1>
       <Loaded result={result}>
         {({ total, breakdown }) => (
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Extra</th>
-                <th scope="col" className="number">Price per stay</th>
-                <th scope="col" className="number">Sold</th>
-                <th scope="col" className="number">Income</th>
-              </tr>
-            </thead>
-            <tbody>
-              {AMENITIES.map(({ name, price }) => (
-                <tr key={name}>
-                  <td>
-                    <button type="button" className="link" aria-pressed={name === chosen?.name} onClick={() => setSearchParams({ show: name })}>
-                      {name}
-                    </button>
-                  </td>
-                  <td className="number">{formatMoney(price)}</td>
-                  <td className="number">{breakdown[name] / price}</td>
-                  <td className="number">{formatMoney(breakdown[name])}</td>
+          <div className="extras">
+            <ExtrasDonut sold={Object.fromEntries(AMENITIES.map(({ name, price }) => [name, breakdown[name] / price]))} />
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Extra</th>
+                  <th scope="col" className="number">Price per stay</th>
+                  <th scope="col" className="number">Sold</th>
+                  <th scope="col" className="number">Income</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={3}>
-                  All bookings so far
-                </th>
-                <td className="number">{formatMoney(total)}</td>
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {AMENITIES.map(({ name, price }) => (
+                  <tr key={name}>
+                    <td>
+                      <button type="button" className="link" aria-pressed={name === chosen?.name} onClick={() => setSearchParams({ show: name })}>
+                        {name}
+                      </button>
+                    </td>
+                    <td className="number">{formatMoney(price)}</td>
+                    <td className="number">{breakdown[name] / price}</td>
+                    <td className="number">{formatMoney(breakdown[name])}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={3}>
+                    All bookings so far
+                  </th>
+                  <td className="number">{formatMoney(total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </Loaded>
       {chosen ? <AmenityBookings key={chosen.name} name={chosen.name} /> : <p>Choose an extra to see who booked it.</p>}

@@ -25,6 +25,7 @@ For the manager:
 
 - The house tonight: 100 windows with room numbers, lit if the room is taken. A click shows the guest, the dates and what the guest has to pay
 - Arrivals, departures and rooms taken for the next 14 days, income by month and by day, refreshed every 10 seconds
+- Rings that show what the nights are made of by room type, which extras are booked, and how many stars the guests give
 - Search in bookings by name, email, phone, room and dates. The address of the page keeps the filters
 - Editing a booking. If the stay or the extras change, the price is worked out again and the rooms are checked again
 - Export of the filtered bookings as CSV for Excel or Google Sheets

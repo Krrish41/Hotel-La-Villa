@@ -1,6 +1,7 @@
 import { useApi } from '../api.js';
-import { count, formatDay } from '../format.js';
+import { formatDay } from '../format.js';
 import { useTitle } from '../useTitle.js';
+import { RatingsDonut, countStars } from './Donut.jsx';
 import Loaded from './Loaded.jsx';
 
 const average = (rows, key) => (rows.reduce((sum, r) => sum + r[key], 0) / rows.length).toFixed(1);
@@ -18,9 +19,10 @@ export default function Ratings() {
             <p>No feedback yet. It appears here when a guest fills in the feedback form.</p>
           ) : (
             <>
+              <RatingsDonut given={countStars(rows)} />
               <p>
-                Average of {count(rows.length, 'guest')}, out of 5: extras <strong>{average(rows, 'amenities_rating')}</strong>, staff
-                and service <strong>{average(rows, 'hospitality_rating')}</strong>
+                On average, guests give the extras <strong>{average(rows, 'amenities_rating')}</strong> and the service{' '}
+                <strong>{average(rows, 'hospitality_rating')}</strong> of 5 stars.
               </p>
               <table className="stack">
                 <thead>

@@ -29,6 +29,16 @@
   --on-fill: #fff6e2;
   --first: #1d5a99;
   --second: #b5772f;
+  /* The walls of the four rooms. Checked for colour-blind readers, also where the ring closes. */
+  --part-1: #c98a2b;
+  --part-2: #1d5a99;
+  --part-3: #8a9636;
+  --part-4: #a8402c;
+  --star-5: color-mix(in oklab, var(--first) 100%, var(--page));
+  --star-4: color-mix(in oklab, var(--first) 78%, var(--page));
+  --star-3: color-mix(in oklab, var(--first) 58%, var(--page));
+  --star-2: color-mix(in oklab, var(--first) 42%, var(--page));
+  --star-1: color-mix(in oklab, var(--first) 28%, var(--page));
 
   --night: #0b1533;
   --night-deep: #070d22;
@@ -76,6 +86,10 @@
   --on-fill: #ffffff;
   --first: #913a1d;
   --second: #cf8a2c;
+  --part-1: #b87318;
+  --part-2: #1f5c99;
+  --part-3: #7d8a2e;
+  --part-4: #8f2f1d;
 }
 
 :root[data-light='night'] {
@@ -97,6 +111,10 @@
   --on-fill: #131b38;
   --first: #ffc163;
   --second: #7fb0ea;
+  --part-1: #cc8a22;
+  --part-2: #4f86cc;
+  --part-3: #97a63a;
+  --part-4: #b8432f;
   color-scheme: dark;
 }
 
@@ -942,6 +960,17 @@ input[aria-invalid] {
 
 .new .handle::before {
   animation: open-the-ring 1.6s 4s 3 var(--settle);
+}
+
+/* The words come when the sun is back. On its way it passes behind the letters. */
+.new .handle b {
+  animation: words-come 0.5s 4s backwards;
+}
+
+@keyframes words-come {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes show-the-way {
@@ -2192,7 +2221,7 @@ dialog dd {
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   gap: 48px 80px;
   align-items: start;
-  padding: 104px var(--edge-of-scene) 72px;
+  padding: 64px var(--edge-of-scene) 40px;
 }
 
 .invented > div {
@@ -2208,15 +2237,38 @@ dialog dd {
   margin-top: 8px;
 }
 
-.invented details {
-  grid-column: 1 / -1;
-}
-
 .invented summary {
+  display: flex;
+  align-items: center;
   width: max-content;
   padding: 9px 0;
   font-weight: 600;
+  color: var(--action);
+  list-style: none;
   cursor: pointer;
+}
+
+.invented summary::-webkit-details-marker {
+  display: none;
+}
+
+.invented summary:hover {
+  color: var(--action-hover);
+}
+
+.invented summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px 10px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.invented [open] summary::after {
+  margin-bottom: -4px;
+  rotate: 225deg;
 }
 
 .invented details > :is(p, ul) {
@@ -2242,7 +2294,7 @@ dialog dd {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 5;
+  aspect-ratio: 3 / 4;
   object-fit: cover;
   object-position: 42%;
   margin-bottom: 10px;
@@ -2395,6 +2447,109 @@ dialog dd {
   display: grid;
   gap: 10px;
   align-content: start;
+}
+
+/* Rings: what the bookings and the ratings are made of */
+.donuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 56px;
+  padding: 20px 0 12px;
+}
+
+.donut {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.donut > div {
+  display: grid;
+  gap: 18px;
+}
+
+.ring {
+  position: relative;
+  width: min(100%, 260px);
+  margin: 0 auto;
+}
+
+.ring svg {
+  display: block;
+  overflow: visible;
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 19;
+  cursor: pointer;
+  pointer-events: stroke;
+  transition:
+    stroke-dasharray 0.5s var(--settle),
+    stroke-dashoffset 0.5s var(--settle),
+    opacity 0.2s;
+}
+
+.ring .other {
+  opacity: 0.35;
+}
+
+.ring p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  line-height: 22px;
+  pointer-events: none;
+}
+
+.ring b {
+  font: 400 44px / 48px var(--serif);
+}
+
+.donut table {
+  font-variant-numeric: tabular-nums;
+}
+
+.donut :is(th, td) {
+  padding: 7px 8px;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.donut th {
+  width: 100%;
+  text-align: left;
+}
+
+.donut td:last-child {
+  font-weight: 600;
+}
+
+.donut tr.active {
+  background: var(--soft);
+}
+
+.donut th i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 9px;
+  border-radius: 3px;
+}
+
+.page > .donut > div,
+.extras > .donut > div {
+  grid-template-columns: 260px minmax(0, 340px);
+  gap: 48px;
+  align-items: center;
+}
+
+.extras {
+  display: grid;
+  gap: 32px;
 }
 
 .reading {
@@ -2719,6 +2874,12 @@ dialog form {
     gap: 8px;
   }
 
+  .donuts {
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: center;
+    width: min(100%, 420px);
+  }
+
   .places ul {
     flex-wrap: wrap;
     height: auto;
@@ -2964,8 +3125,8 @@ dialog form {
 
   .invented {
     grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
-    padding-top: 64px;
+    gap: 36px;
+    padding-top: 48px;
   }
 
   .five-lights ul {
@@ -2989,7 +3150,9 @@ dialog form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .columns {
+  .columns,
+  .page > .donut > div,
+  .extras > .donut > div {
     grid-template-columns: minmax(0, 1fr);
   }
 

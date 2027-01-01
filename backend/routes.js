@@ -232,16 +232,22 @@ export function createRoutes({ store, clock = () => new Date() }) {
     const months = Array.from({ length: MONTHS_SHOWN }, (_, i) =>
       formatDate(new Date(now.getFullYear(), now.getMonth() - MONTHS_SHOWN + 1 + i, 1)).slice(0, 7)
     );
-    const [sales, stays, arriving, leaving, sampleBookings] = await Promise.all([
+    const [sales, stays, arriving, leaving, sampleBookings, all, feedback] = await Promise.all([
       store.bookingsSince(`${months[0]}-01 00:00:00`),
       // From yesterday on, so that guests who leave today are in it.
       store.staysBetween(formatDate(addDays(now, -1)), formatDate(addDays(now, NIGHTS_SHOWN))),
       store.searchBookings({ checkIn: today() }),
       store.searchBookings({ checkOut: today() }),
       store.countSampleBookings(),
+      store.searchBookings({}),
+      store.listFeedback(),
     ]);
     const bookedIn = (start) => sales.filter((b) => b.booking_date.startsWith(start));
     const staysOn = (night) => stays.filter((s) => s.check_in_date <= night && s.check_out_date > night);
+
+    const nightsIn = (type) =>
+      all.filter((b) => b.room_type === type).reduce((sum, b) => sum + nightsBetween(b.check_in_date, b.check_out_date), 0);
+    const ratings = feedback.flatMap((f) => [f.amenities_rating, f.hospitality_rating]);
 
     const week = income(days.flatMap(bookedIn));
     const tonight = staysOn(today());
@@ -270,6 +276,12 @@ export function createRoutes({ store, clock = () => new Date() }) {
           roomsAvailable: Object.values(byType).reduce((a, b) => a + b, 0),
           staffAvailable: Math.max(STAFF - tonight.length * STAFF_PER_ROOM, 0),
           byType,
+        },
+        shares: {
+          bookings: all.length,
+          extras: Object.fromEntries(AMENITIES.map(({ id, name }) => [name, all.filter((b) => b.amenities.includes(id)).length])),
+          nights: Object.fromEntries(Object.keys(ROOM_CAPACITY).map((type) => [type, nightsIn(type)])),
+          ratings: Object.fromEntries([1, 2, 3, 4, 5].map((stars) => [stars, ratings.filter((r) => r === stars).length])),
         },
         sampleBookings,
       },

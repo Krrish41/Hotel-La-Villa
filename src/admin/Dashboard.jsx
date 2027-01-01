@@ -4,6 +4,7 @@ import { DEMO_MODE, useApi } from '../api.js';
 import { count, formatDay, formatMoney, formatMonth } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import Columns from './Charts.jsx';
+import { ExtrasDonut, NightsDonut, RatingsDonut } from './Donut.jsx';
 import HouseTonight from './HouseTonight.jsx';
 import Loaded from './Loaded.jsx';
 
@@ -55,10 +56,15 @@ export default function Dashboard() {
     <>
       <h1>Today{stats.data && `, ${formatDay(stats.data.today)}`}</h1>
       <Loaded result={stats}>
-        {({ today, arriving, leaving, availability, weekly, days, months, nights, sampleBookings }) => (
+        {({ today, arriving, leaving, availability, weekly, days, months, nights, shares, sampleBookings }) => (
           <>
             {sampleBookings > 0 && <SampleNote bookings={sampleBookings} />}
             <HouseTonight staffAvailable={availability.staffAvailable} refreshMs={REFRESH_MS} />
+            <div className="donuts">
+              <NightsDonut nights={shares.nights} />
+              <ExtrasDonut sold={shares.extras} bookings={shares.bookings} />
+              <RatingsDonut given={shares.ratings} />
+            </div>
             <div className="columns">
               <GuestList
                 title="Arriving"

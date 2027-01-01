@@ -127,28 +127,28 @@ export default function About() {
             </a>
             {DEMO_MODE && <ResetDemo />}
           </div>
+          <details>
+            <summary>Picture credits</summary>
+            <p>
+              The villa doesn’t exist. Its picture by night was calculated from the one by day, with lights, stars and reflections
+              added. Most of the furniture in the rooms and all fabrics, woods and tiles come from{' '}
+              <a href="https://polyhaven.com">Poly Haven</a>, which gives them away under{' '}
+              <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.
+            </p>
+            <p>
+              The photos of the spa, the gym and the pool show other places. They come from Wikimedia Commons and were made smaller. The
+              spa and the pool by night were calculated from them.
+            </p>
+            <ul>
+              {Object.values(PHOTOS).map((photo) => (
+                <li key={photo.src}>
+                  <a href={photo.page}>{photo.shows}</a>, by {photo.author}, <a href={photo.licenseUrl}>{photo.license}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
         <FiveLights />
-        <details>
-          <summary>Picture credits</summary>
-          <p>
-            The villa doesn’t exist. Its picture by night was calculated from the one by day, with lights, stars and reflections
-            added. Most of the furniture in the rooms and all fabrics, woods and tiles come from{' '}
-            <a href="https://polyhaven.com">Poly Haven</a>, which gives them away under{' '}
-            <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.
-          </p>
-          <p>
-            The photos of the spa, the gym and the pool show other places. They come from Wikimedia Commons and were made smaller. The
-            spa and the pool by night were calculated from them.
-          </p>
-          <ul>
-            {Object.values(PHOTOS).map((photo) => (
-              <li key={photo.src}>
-                <a href={photo.page}>{photo.shows}</a>, by {photo.author}, <a href={photo.licenseUrl}>{photo.license}</a>
-              </li>
-            ))}
-          </ul>
-        </details>
       </section>
     </>
   );

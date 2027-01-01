@@ -386,6 +386,25 @@ describe('dashboard numbers', () => {
     assert.equal(body.sampleBookings, 0);
   });
 
+  it('count extras, nights and stars over all bookings and ratings', async () => {
+    await book({ roomType: 'Double Bed', checkIn: '2027-03-20', checkOut: '2027-03-23', amenities: [1, 3] });
+    const gone = (await book({ roomType: 'Twin Bed', checkIn: '2027-04-01', checkOut: '2027-04-05', amenities: [3] })).body.id;
+    const stars = { name: 'A', email: 'a@example.com' };
+    await call('POST', '/api/feedback', { body: { ...stars, amenitiesRating: 5, hospitalityRating: 4 } });
+    await call('POST', '/api/feedback', { body: { ...stars, amenitiesRating: 5, hospitalityRating: 1 } });
+
+    const shares = async () => (await call('GET', '/api/admin/stats', { token: admin })).body.shares;
+    assert.deepEqual(await shares(), {
+      bookings: 2,
+      extras: { Spa: 1, Gym: 0, Breakfast: 2, 'Airport Transfer': 0 },
+      nights: { 'Single Bed': 0, 'Double Bed': 3, 'Twin Bed': 4, 'Four Bed Suite': 0 },
+      ratings: { 1: 1, 2: 0, 3: 0, 4: 1, 5: 2 },
+    });
+    await call('DELETE', `/api/admin/bookings/${gone}`, { token: admin });
+    const { bookings, extras, nights } = await shares();
+    assert.deepEqual([bookings, extras.Breakfast, nights['Twin Bed']], [1, 1, 0]);
+  });
+
   it('show what each amenity earned and who booked it', async () => {
     const { id } = (await book({ amenities: [1, 4] })).body;
     await book({ amenities: [1] });

@@ -448,6 +448,39 @@ test('an empty form says under each field what is missing, in the words of the s
   await expect(page.getByText('Enter the password.')).toBeVisible();
 });
 
+test('the rings of the manager follow the bookings and the ratings', async ({ page }) => {
+  test.skip(!!API, 'Other tests book on the same server.');
+  const row = (title, name) => page.getByRole('region', { name: title }).getByRole('row').filter({ hasText: name });
+  const value = async (title, name) => Number((await row(title, name).getByRole('cell').first().innerText()).replaceAll(',', ''));
+  const read = async () => ({
+    suites: await value('Nights by room type', 'Four Bed Suite'),
+    spa: await value('Extras in bookings', 'Spa'),
+    one: await value('Ratings by guests', '1 star'),
+  });
+  await logIn(page);
+  const before = await read();
+
+  await book(page, { name: uniqueName('Ring'), slug: 'four-bed-suite', from: 300, nights: 7, extras: ['Spa'] });
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+  await page.goto('#/feedback');
+  await page.getByLabel('Name').fill('Ring');
+  await page.getByLabel('Email').fill('ring@example.com');
+  for (const lanterns of await page.getByRole('radiogroup').all()) await lanterns.getByLabel('1, Bad').check();
+  await page.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+
+  await page.goto('#/dashboard');
+  await expect(row('Nights by room type', 'Single Bed')).toBeVisible();
+  expect(await read()).toEqual({ suites: before.suites + 7, spa: before.spa + 1, one: before.one + 2 });
+
+  // Pointing at a part, or tapping it, puts its share into the middle.
+  const middle = page.getByRole('region', { name: 'Nights by room type' }).locator('.ring p');
+  await expect(middle).toContainText('nights booked');
+  const share = await row('Nights by room type', 'Double Bed').getByRole('cell').last().innerText();
+  await row('Nights by room type', 'Double Bed').click();
+  await expect(middle).toHaveText(share + 'Double Bed');
+});
+
 test('the CSV export writes a formula in a name as text', async ({ page }) => {
   const name = uniqueName('=HYPERLINK("http://example.com")');
   await book(page, { name, from: 20 });
