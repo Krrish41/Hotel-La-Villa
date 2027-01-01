@@ -74,8 +74,8 @@ function compile(gl, type, source) {
   return shader;
 }
 
-// `pictures` are the five lights and the nearness, `room` is the entry of rooms.json. Null without WebGL 2.
-export function createRoomLight(canvas, pictures, room) {
+// `room` is the entry of rooms.json. The five lights and the nearness come one by one with `add`. Null without WebGL 2.
+export function createRoomLight(canvas, room) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const program = gl.createProgram();
@@ -97,14 +97,17 @@ export function createRoomLight(canvas, pictures, room) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, pictures[unit]);
-    gl.generateMipmap(gl.TEXTURE_2D);
     gl.uniform1i(place(name), unit);
   });
   gl.uniform2f(place('nearRange'), ...room.near);
   const at = { shares: place('shares'), part: place('part'), start: place('start'), side: place('side'), walk: place('walk') };
 
   return {
+    add(unit, picture) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    },
     resize(width, height) {
       canvas.width = width;
       canvas.height = height;
@@ -147,7 +150,8 @@ export function canDrawRooms() {
   if (canDraw === undefined) {
     const empty = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
     const room = { width: 16, height: 9, near: [0, 1], scales: LAYERS.map(() => 1) };
-    const trial = createRoomLight(document.createElement('canvas'), [...LAYERS, 'near'].map(() => empty), room);
+    const trial = createRoomLight(document.createElement('canvas'), room);
+    [...LAYERS, 'near'].forEach((_, unit) => trial?.add(unit, empty));
     trial?.resize(1280, 720);
     trial?.draw(12, 0, 0, 0);
     canDraw = Boolean(trial) && !trial.isSlow();

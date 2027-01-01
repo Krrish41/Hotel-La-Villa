@@ -3,7 +3,8 @@ import rooms from '../rooms/rooms.json';
 import { getHour, lightOf, onHour, useHour } from './hour.js';
 import { LAYERS, canDrawRooms, createRoomLight } from './room-light.js';
 
-const FILES = import.meta.glob('../rooms/*.avif', { eager: true, query: '?url', import: 'default' });
+// Always files: a small picture inside the script could not be fetched under the content policy of the site.
+const FILES = import.meta.glob('../rooms/*.avif', { eager: true, query: '?url&no-inline', import: 'default' });
 export const file = (name) => FILES[`../rooms/${name}.avif`];
 
 const upright = matchMedia('(max-aspect-ratio: 4/5)');
@@ -21,11 +22,40 @@ export function wallOf(key) {
   return { '--wall-day': day, '--wall-evening': evening, '--wall-night': night };
 }
 
-async function loadImage(src) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
+async function loadFile(src) {
+  const answer = await fetch(src);
+  if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
+  return answer.blob();
+}
+
+const nextPicture = () => new Promise(requestAnimationFrame);
+
+// Hands the lights of a room to the graphics card, one per picture of the screen, so that the scrolling never waits for
+// all six. As bitmaps, because the browser unpacks those beside the page. An image element would be unpacked a second time
+// while the card takes it, and the page stands still for that time. Null if the room is no longer needed.
+async function lightUp(canvas, files, room, isGone) {
+  await nextPicture();
+  const light = isGone() ? null : createRoomLight(canvas, room);
+  if (!light) return null;
+  for (const [unit, one] of files.entries()) {
+    if (isGone()) break;
+    const picture = await createImageBitmap(one);
+    await nextPicture();
+    if (!isGone()) light.add(unit, picture);
+    picture.close();
+  }
+  await nextPicture();
+  if (!isGone()) return light;
+  light.destroy();
+  return null;
+}
+
+// Two rooms that come near at the same time take turns.
+let turn = Promise.resolve();
+function inTurn(work) {
+  const own = turn.then(work);
+  turn = own.catch(() => {});
+  return own;
 }
 
 // Fetches the finished picture of a scene before it comes into view, so that a fast visitor doesn't pass an empty wall.
@@ -123,9 +153,8 @@ export default function Scene({ name, alt, eager, active = true, ref }) {
       isLoading = true;
       try {
         if (!canDrawRooms()) return;
-        const pictures = await Promise.all([...LAYERS, 'near'].map((layer) => loadImage(file(`${key}-${layer}`))));
-        if (isGone) return;
-        room = createRoomLight(element, pictures, rooms[key]);
+        const files = await Promise.all([...LAYERS, 'near'].map((layer) => loadFile(file(`${key}-${layer}`))));
+        room = await inTurn(() => lightUp(element, files, rooms[key], () => isGone));
         if (!room) return;
         hour = getHour();
         fit();
