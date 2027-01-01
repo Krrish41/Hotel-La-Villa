@@ -12,7 +12,7 @@ const PAGES = [
   ['/dashboard', 'Manager'],
 ];
 
-const PICTURES = '.arrival, .walk, .places, .full-scene, .room-behind';
+const PICTURES = '.arrival, .walk, .places, .tour, .full-scene, .room-behind';
 const HEIGHT = 64; // --bar in styles.css
 const NUDGE = 4; // pixels a finger may tremble
 

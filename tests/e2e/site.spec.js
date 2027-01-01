@@ -180,6 +180,77 @@ test('the hour changes the light of every page and stays on the way', async ({ p
   }
 });
 
+test('the sun can be taken and pulled at every place on its way, and back out of the night', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.goto('');
+  const sun = page.locator('.in-sky .handle');
+  const field = page.getByLabel('Time of day at the villa');
+  const light = page.locator('html');
+  await expect(page.getByText('Drag the sun')).toBeVisible();
+  await page.waitForTimeout(4200); // the sun shows by itself that it moves
+  const middle = async () => {
+    const box = await sun.boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const reach = async () => {
+    const [x, y] = await middle();
+    return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.handle') && x > 0 && x < innerWidth && y > 64, [x, y]);
+  };
+  const path = await page.locator('.in-sky').boundingBox();
+  const pull = async (share) => {
+    await page.mouse.move(...(await middle()));
+    await page.mouse.down();
+    await page.mouse.move(path.x + path.width * share, 300, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(1000);
+  };
+  for (const share of [0.2, 0.36, 0.5, 0.64, 0.78, 0.92, 1]) {
+    await pull(share);
+    expect(await reach(), `the sun is free at ${share}`).toBe(true);
+  }
+  await expect(field).toHaveValue('24');
+  await expect(light).toHaveAttribute('data-light', 'night');
+  await expect(page.getByText(/^Drag the/)).toHaveCount(0);
+  await pull(0.08);
+  await expect(light).toHaveAttribute('data-light', 'day');
+  await pull(0);
+  expect(await reach(), 'the sun is free at its left end').toBe(true);
+  for (const [name, value] of [['Night', '22'], ['Evening', '18'], ['Noon', '12'], ['Morning', '9']]) {
+    await page.locator('.in-sky').getByRole('button', { name }).click();
+    await expect(field).toHaveValue(value);
+    await expect(page.locator('.in-sky [aria-pressed=true]')).toHaveText(name);
+    await page.waitForTimeout(1000);
+    expect(await reach(), `the sun is free at ${name}`).toBe(true);
+  }
+  // Who has moved it once isn't told again.
+  await page.goto('about:blank');
+  await page.goto('');
+  await expect(sun).toBeVisible();
+  await expect(page.getByText(/^Drag the/)).toHaveCount(0);
+});
+
+test('the window of a room or a place changes the hour too, and the hour stays', async ({ page }) => {
+  test.setTimeout(60000);
+  for (const path of ['rooms/twin-bed', 'dining', 'swimming']) {
+    await page.goto(`#/${path}`);
+    const view = page.locator('.hour-window');
+    await view.getByRole('button', { name: 'Night' }).click();
+    await expect(view).toContainText('Night, 22:00');
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'night');
+    await page.waitForTimeout(1000);
+    const moon = await view.locator('.handle').boundingBox();
+    await page.mouse.move(moon.x + moon.width / 2, moon.y + moon.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(moon.x - 100, moon.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'day');
+    await view.getByRole('button', { name: 'Evening' }).click();
+    await expect(view).toContainText('Evening, 18:00');
+  }
+  await page.goto('');
+  await expect(page.getByLabel('Time of day at the villa')).toHaveValue('18');
+});
+
 test('the pointer opens the night by day and the day by night', async ({ page }, { project }) => {
   test.skip(project.name === 'phone', 'A phone has no pointer.');
   test.setTimeout(60000);
@@ -496,6 +567,21 @@ test('names from the menu work as addresses too', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`#/${real}`));
     await expect(page.getByRole('heading', { name: /doesn/ })).toHaveCount(0);
   }
+});
+
+test('the points of the house show their place, and a time of day its room', async ({ page }) => {
+  await page.goto('#/aboutus');
+  const card = page.locator('.place-card');
+  for (const [name, link, to] of [['Spa', 'See the spa', 'spa'], ['Pool', 'See the pool', 'swimming'], ['Breakfast', 'See breakfast', 'dining'], ['Rooms', 'See the rooms', 'booking']]) {
+    await page.locator('.point').filter({ hasText: name }).click();
+    await expect(card.getByRole('heading', { name })).toBeVisible();
+    await expect(card.getByRole('link', { name: link })).toHaveAttribute('href', `#/${to}`);
+    await expect.poll(() => card.locator('img').first().evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+  await page.locator('.day').getByRole('button', { name: 'Evening' }).click();
+  await expect(page.getByText('the guests come back and ask for their keys')).toBeVisible();
+  await expect(page.getByAltText(/^Reception/)).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'evening');
 });
 
 test('the About page shows a room and the share of each of its lights', async ({ page }) => {

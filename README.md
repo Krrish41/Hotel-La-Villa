@@ -8,7 +8,7 @@ The hosted version is a demo without a server. It runs the same booking rules in
 
 ![Start page: a villa by day, with the night and lit windows where the pointer has been](docs/day-and-night.jpg)
 
-The sun in the sky of the start page sets the hour for the whole site. Pull it to the right, and morning turns into night, at the villa and in every room. The pointer shows the villa by night, and scrolling leads through the gate, past the reception and through the four rooms.
+The sun in the sky of the start page sets the hour for the whole site. Pull it along its way, or choose one of the four times on it, and morning turns into night, at the villa and in every room. At night the moon stands there and leads back. The pages of the rooms and the other places have the same way in a small window. The pointer shows the villa by night, and scrolling leads through the gate, past the reception and through the four rooms.
 
 ![The Double Bed room at 9:00, 18:00 and 21:30](docs/one-room-three-hours.jpg)
 
@@ -82,7 +82,7 @@ The rules live in files without any framework: [pricing.js](backend/pricing.js) 
 
 Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked for the rest of that time.
 
-The rooms, the breakfast table and the reception are built and rendered in Blender, [each light separately](render/README.md): morning, noon, evening, moon and lamps. [room-light.js](src/villa/room-light.js), a WebGL shader without a library, adds the lights up for the hour, so there are no steps between day and night. The [About page](https://hotel-la-villa.vercel.app/#/aboutus) shows one room beside its five lights. The distance of every point is stored too, which lets the view follow the pointer a little. [night-light.js](src/villa/night-light.js) shows the night at the villa. Without WebGL, or if one picture takes too long to draw (30 ms in a room, 80 ms at the villa), the page shows finished pictures of the day, the evening and the night.
+The rooms, the breakfast table and the reception are built and rendered in Blender, [each light separately](render/README.md): morning, noon, evening, moon and lamps. [room-light.js](src/villa/room-light.js), a WebGL shader without a library, adds the lights up for the hour, so there are no steps between day and night. The [About page](https://hotel-la-villa.vercel.app/#/aboutus) shows the five lights of one room and the share of each at the hour. The distance of every point is stored too, which lets the view follow the pointer a little. [night-light.js](src/villa/night-light.js) shows the night at the villa. Without WebGL, or if one picture takes too long to draw (30 ms in a room, 80 ms at the villa), the page shows finished pictures of the day, the evening and the night.
 
 ## Tests
 

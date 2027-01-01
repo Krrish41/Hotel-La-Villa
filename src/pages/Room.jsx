@@ -12,6 +12,7 @@ import { count, formatDay, formatMoney } from '../format.js';
 import { readStay } from '../stay.js';
 import { useTitle } from '../useTitle.js';
 import Scene from '../villa/Scene.jsx';
+import Sun from '../villa/Sun.jsx';
 import NotFound from './NotFound.jsx';
 
 function Confirmation({ booking, stay }) {
@@ -115,6 +116,7 @@ export default function Room() {
     <div className="room-page words-on-wall">
       <div className="room-behind">
         <Scene name={room.slug} alt={room.alt} eager />
+        <Sun inWindow />
       </div>
       <div className="on-scene">
         <h1 className="display">{room.type}</h1>

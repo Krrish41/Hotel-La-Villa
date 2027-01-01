@@ -11,7 +11,7 @@ export default function ResetDemo() {
 
   return (
     <>
-      <button type="button" className="button" onClick={() => setAsking(true)}>
+      <button type="button" className="button quiet" onClick={() => setAsking(true)}>
         Reset demo data
       </button>
       {asking && (

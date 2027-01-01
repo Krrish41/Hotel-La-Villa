@@ -1,7 +1,7 @@
-// The hour of the day at the villa, from 6 to 24. The visitor moves it, and every page follows.
+// The hour of the day at the villa, from 7 to 24. The visitor moves it, and every page follows.
 import { useSyncExternalStore } from 'react';
 
-export const FIRST_HOUR = 6;
+export const FIRST_HOUR = 7;
 export const LAST_HOUR = 24;
 const MORNING = 9;
 const KEY = 'villa-hour';
@@ -22,6 +22,15 @@ let hour = saved();
 
 // Which of three palettes the page wears. The pictures change without steps.
 export const lightOf = (h) => (h < 17 ? 'day' : h < 19.25 ? 'evening' : 'night');
+
+// The four times with a name, and the hour each one stands for
+export const TIMES = [['Morning', 9], ['Noon', 12], ['Evening', 18], ['Night', 22]];
+export const timeOf = (h) => (h < 11 ? 'Morning' : { day: 'Noon', evening: 'Evening', night: 'Night' }[lightOf(h)]);
+
+// Where on the way across the sky the sun or the moon stands at which hour, from 0 to 1. The named times are equally far apart.
+const WAY = [[FIRST_HOUR, 0], [9, 0.08], [12, 0.36], [18, 0.64], [22, 0.92], [LAST_HOUR, 1]];
+export const placeOf = (h) => along(WAY, h);
+export const hourAt = (place) => Math.round(along(WAY.map(([h, p]) => [p, h]), place) * 60) / 60;
 
 const paint = () => {
   document.documentElement.dataset.light = lightOf(hour);
@@ -48,7 +57,10 @@ export function onHour(tell) {
 export const useHour = () => useSyncExternalStore(onHour, getHour);
 
 // 18.5 as '18:30'
-export const clock = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+export function clock(h) {
+  const minutes = Math.round(h * 60);
+  return [Math.floor(minutes / 60) % 24, minutes % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
 
 // Value on a line through [hour, value] points
 export function along(points, h) {

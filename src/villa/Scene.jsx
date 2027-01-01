@@ -29,10 +29,10 @@ async function loadImage(src) {
 }
 
 // Fetches the finished picture of a scene before it comes into view, so that a fast visitor doesn't pass an empty wall.
-export function prepareScene(name) {
+export function prepareScene(name, hour = getHour()) {
   const image = new Image();
   image.fetchPriority = 'low';
-  image.src = file(`${name}-${upright.matches ? 'tall' : 'wide'}-by-${lightOf(getHour())}`);
+  image.src = file(`${name}-${upright.matches ? 'tall' : 'wide'}-by-${lightOf(hour)}`);
 }
 
 // The finished pictures of the day, the evening and the night, one over the other, so that the light changes softly.

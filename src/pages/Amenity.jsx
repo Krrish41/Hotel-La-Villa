@@ -6,6 +6,7 @@ import { formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import { clock, setHour, useHour } from '../villa/hour.js';
 import Scene from '../villa/Scene.jsx';
+import Sun from '../villa/Sun.jsx';
 
 // Open or closed at the hour of the page, with a way to the time when it is open.
 function OpenNow({ open: [from, to] }) {
@@ -35,6 +36,7 @@ export default function Amenity({ name }) {
   return (
     <div className="full-scene above-text">
       {scene ? <Scene {...scene} eager /> : <Photo photo={photo} style={{ objectPosition: focus }} />}
+      <Sun inWindow />
       <div className="on-scene">
         <h1 className="display">{title}</h1>
         <OpenNow open={open} />

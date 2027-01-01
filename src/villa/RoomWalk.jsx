@@ -4,6 +4,7 @@ import { ROOM_CAPACITY, ROOM_RATES } from '../../backend/pricing.js';
 import { ROOMS } from '../content.js';
 import { count, formatMoney } from '../format.js';
 import Scene, { prepareScene } from './Scene.jsx';
+import Sun from './Sun.jsx';
 
 const LENGTH = 1.35; // screens of scrolling per room
 const REST = 0.5; // share of it in which the room stands still
@@ -108,6 +109,7 @@ export default function RoomWalk() {
             </li>
           ))}
         </ul>
+        <Sun inWindow />
         {isWalk && (
           <nav className="doors" aria-label="Rooms">
             {ROOMS.map((room, i) => (

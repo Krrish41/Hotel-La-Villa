@@ -4,6 +4,10 @@
 @property --text { syntax: '<color>'; inherits: true; initial-value: #131b38; }
 @property --muted { syntax: '<color>'; inherits: true; initial-value: #545a70; }
 @property --line { syntax: '<color>'; inherits: true; initial-value: #ded5c3; }
+@property --place { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --nudge { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --core { syntax: '<color>'; inherits: true; initial-value: #ffe08a; }
+@property --rim { syntax: '<color>'; inherits: true; initial-value: #ffb02e; }
 @property --soft { syntax: '<color>'; inherits: true; initial-value: #efe5d2; }
 
 :root {
@@ -676,8 +680,8 @@ input[aria-invalid] {
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: 96px;
-  background: linear-gradient(rgb(7 13 34 / 26%), rgb(7 13 34 / 20%) 52%, transparent);
+  height: 72px;
+  background: linear-gradient(rgb(7 13 34 / 36%), rgb(7 13 34 / 32%) 60%, transparent 92%);
   pointer-events: none;
   transition: opacity 0.3s;
 }
@@ -688,6 +692,7 @@ input[aria-invalid] {
 
 /* The beams of the ceiling are brighter than the sky. */
 .room-behind::after {
+  height: 96px;
   background: linear-gradient(rgb(7 13 34 / 50%), rgb(7 13 34 / 42%) 52%, transparent);
 }
 
@@ -776,93 +781,334 @@ input[aria-invalid] {
   mask: url('./villa/villa-sky.webp') 0 0 / 100% 100%;
 }
 
-/* The sun runs from the left end of the roof to the right one, 4 s (1 - s) is 0 at both ends and 1 in the middle. */
+/* The way of the sun and the moon: half an ellipse above the roof, between the trees, so that nothing ever hides them.
+   `--place` runs from 0 at the left end to 1 at the right one, and the height follows from it. */
 .sun {
-  --size: clamp(64px, 6.6cqw, 128px);
-  --edge: 3cqw;
   position: absolute;
-  bottom: 60.2%;
-  left: calc(50% - 50cqw);
-  width: 100cqw;
-  height: calc(var(--roof) - var(--bar));
+  height: var(--rise);
+  transition: --place 0.9s var(--settle);
 }
 
-.sun i {
+.sun.held {
+  transition: none;
+}
+
+.sun::before {
+  content: '';
   position: absolute;
-  bottom: calc((100% - var(--size)) * 4 * var(--share) * (1 - var(--share)));
-  left: calc(var(--edge) + (100% - 2 * var(--edge) - var(--size)) * var(--share));
-  width: var(--size);
-  height: var(--size);
-  background: radial-gradient(#ffe08a 8%, #ffbf3c 62%, #f9a51f);
+  inset: 0;
+  border: 1.5px solid rgb(255 246 226 / 60%);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+
+.in-sky {
+  --disc: clamp(44px, var(--sky) * 0.28, 104px);
+  --foot: calc(var(--disc) / 2 + 10px);
+  --rise: max(8px, var(--sky) - var(--foot) - var(--disc) / 2 - 20px);
+  --long: min(100cqw - var(--disc) - 32px, var(--width) * 0.66);
+  bottom: calc(60.2% + var(--foot));
+  left: calc(50% - var(--long) / 2);
+  width: var(--long);
+}
+
+.handle,
+.glow {
+  --x: calc(2 * (var(--place) + var(--nudge)) - 1);
+  position: absolute;
+  bottom: calc(var(--rise) * sqrt(max(0, 1 - var(--x) * var(--x))) - var(--disc) / 2);
+  left: calc((var(--place) + var(--nudge)) * 100% - var(--disc) / 2);
+  display: block;
+  width: var(--disc);
+  height: var(--disc);
   border-radius: 50%;
-  box-shadow:
-    0 0 36px 8px rgb(255 190 80 / 60%),
-    0 0 140px 50px rgb(255 205 110 / 40%);
 }
 
-[data-light='evening'] .sun i {
-  background: radial-gradient(#ffe3ae 20%, #ff9a4d 80%);
-  box-shadow:
-    0 0 50px 16px rgb(255 140 70 / 70%),
-    0 0 180px 80px rgb(255 110 50 / 45%);
-}
-
-[data-light='night'] .sun i {
-  background: radial-gradient(circle at 34% 36%, #e6ecff 20%, #9fb0e0);
-  box-shadow:
-    0 0 30px 6px rgb(200 215 255 / 45%),
-    0 0 120px 40px rgb(150 175 255 / 25%);
-}
-
-.sun input {
-  position: absolute;
-  inset: 0 var(--edge);
-  width: calc(100% - 2 * var(--edge));
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  opacity: 0;
+.handle {
   cursor: grab;
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: none;
+  user-select: none;
 }
 
-.sun input:active {
+.held .handle {
   cursor: grabbing;
 }
 
-/* As wide as the sun, so that the sun stays under the pointer */
-.sun input::-webkit-slider-thumb {
-  width: var(--size);
-  height: 100%;
-  appearance: none;
+/* A little larger than what one sees, for the finger */
+.handle::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
 }
 
-.sun input::-moz-range-thumb {
-  width: var(--size);
-  height: 100%;
-  border: 0;
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 1.5px solid var(--cream);
+  border-radius: 50%;
+  opacity: 0.55;
+  transition: opacity 0.2s;
 }
 
-.sun:has(:focus-visible) i {
+.handle:hover::before,
+.held .handle::before {
+  opacity: 1;
+}
+
+.handle i {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 42% 40%, var(--core) 14%, var(--rim) 80%);
+  border-radius: 50%;
+  transition:
+    --core 0.6s,
+    --rim 0.6s;
+}
+
+/* Apart from the sun, so that the names of the times lie above it */
+.glow {
+  box-shadow:
+    0 0 36px 8px rgb(255 190 80 / 60%),
+    0 0 130px 44px rgb(255 205 110 / 36%);
+  transition: box-shadow 0.6s;
+}
+
+[data-light='evening'] .handle i {
+  --core: #ffe3ae;
+  --rim: #ff934a;
+}
+
+[data-light='evening'] .glow {
+  box-shadow:
+    0 0 50px 14px rgb(255 140 70 / 70%),
+    0 0 160px 64px rgb(255 110 50 / 42%);
+}
+
+[data-light='night'] .handle i {
+  --core: #eef2ff;
+  --rim: #a3b3e2;
+}
+
+[data-light='night'] .glow {
+  box-shadow:
+    0 0 30px 6px rgb(200 215 255 / 45%),
+    0 0 110px 36px rgb(150 175 255 / 25%);
+}
+
+/* For the keyboard and for screen readers. The pointer takes the sun itself. */
+.handle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 44px;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.handle:has(:focus-visible) i {
   outline: 3px solid var(--lamp);
-  outline-offset: 6px;
+  outline-offset: 12px;
 }
 
-/* The letters stand on the roof and end below the header. */
+/* Below the sun: to its sides stand the letters and the trees. */
+.handle b {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: calc(50% - 80px);
+  width: 160px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 26px;
+  color: var(--cream);
+  text-shadow: 0 1px 10px rgb(7 13 34 / 70%);
+  pointer-events: none;
+}
+
+/* Before somebody has moved it, the sun goes a little along its way and comes back, and its ring opens three times. */
+.new {
+  animation: show-the-way 2.8s 1.2s ease-in-out;
+}
+
+.new.late {
+  animation-name: show-the-way-back;
+}
+
+.new .handle::before {
+  animation: open-the-ring 1.6s 4s 3 var(--settle);
+}
+
+@keyframes show-the-way {
+  45% {
+    --nudge: 0.14;
+  }
+}
+
+@keyframes show-the-way-back {
+  45% {
+    --nudge: -0.14;
+  }
+}
+
+@keyframes open-the-ring {
+  from {
+    inset: 0;
+    opacity: 1;
+  }
+
+  to {
+    inset: -30px;
+    opacity: 0;
+  }
+}
+
+/* A time of the day on the way: a dot, and its name above the sun */
+.sun > button {
+  --x: calc(2 * var(--place) - 1);
+  position: absolute;
+  bottom: calc(var(--rise) * sqrt(max(0, 1 - var(--x) * var(--x))) - 22px);
+  left: calc(var(--place) * 100% - 46px);
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  width: 92px;
+  height: calc(var(--disc) / 2 + 62px);
+  padding: 0 0 17px;
+  font: 600 var(--size-small) / 26px Hind, system-ui, sans-serif;
+  color: var(--cream);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sun > button::after,
+.point::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--cream);
+  border-radius: 50%;
+}
+
+:is(.sun > button, .point) span {
+  padding: 0 11px;
+  background: rgb(7 13 34 / 62%);
+  border-radius: 13px;
+  transition:
+    color 0.25s,
+    background-color 0.25s;
+}
+
+:is(.sun > button, .point):hover span {
+  background: rgb(7 13 34 / 88%);
+}
+
+:is(.sun > button, .point)[aria-pressed='true'] span {
+  color: var(--night);
+  background: var(--cream);
+}
+
+/* The same way in a window of the house, for the pages without a sky */
+.hour-window {
+  position: absolute;
+  z-index: 2; /* above the words of a place, whose box reaches over the whole picture */
+  right: var(--edge-of-scene);
+  bottom: 32px;
+  width: 244px;
+  height: 156px;
+  overflow: hidden;
+  color: var(--cream);
+  background: linear-gradient(#2f6ea8, #5d9cc9);
+  border: 4px solid var(--cream);
+  border-radius: 122px 122px 6px 6px;
+  box-shadow: 0 10px 34px rgb(7 13 34 / 45%);
+}
+
+[data-light='evening'] .hour-window {
+  background: linear-gradient(#4a3a63, #b85a3c);
+}
+
+[data-light='night'] .hour-window {
+  background: linear-gradient(#0a1230, #26366f);
+}
+
+.in-window {
+  --disc: 34px;
+  --rise: 58px;
+  bottom: 52px;
+  left: 36px;
+  width: 164px;
+}
+
+.in-window .glow {
+  opacity: 0.6;
+}
+
+.in-window > button {
+  align-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  left: calc(var(--place) * 100% - 22px);
+}
+
+.in-window > button span {
+  position: absolute;
+  opacity: 0;
+}
+
+.hour-window p {
+  position: absolute;
+  inset: auto 0 0;
+  max-width: none;
+  padding: 3px 0 2px;
+  font-weight: 600;
+  text-align: center;
+  background: rgb(7 13 34 / 58%);
+}
+
+/* The letters stand on the roof, below the way of the sun. */
+.sky-title {
+  --sky: calc(var(--roof) - var(--bar));
+  --letters: min(24cqw, var(--sky) * 0.92);
+}
+
 .sky-title h1 {
   position: absolute;
   right: 0;
   bottom: calc(60.2% - 0.07em);
   left: 0;
-  font-size: min(24cqw, (var(--roof) - var(--bar) - 8px) * 1.4);
+  font-size: var(--letters);
   line-height: 0.74;
   text-align: center;
   white-space: nowrap;
   /* Keeps the edge of a letter in front of the sun */
   text-shadow: 0 0 0.07em rgb(70 38 0 / 42%);
+}
+
+/* High and narrow: the letters are as wide as the window, so the way runs above them. */
+@media (max-aspect-ratio: 1/1) {
+  .arrival .in-sky {
+    --foot: calc(var(--letters) * 0.72 + var(--disc) / 2 + 4px);
+  }
+
+  .in-sky .handle b {
+    top: calc(50% - 13px);
+    left: calc(100% + 18px);
+    width: max-content;
+  }
+
+  .in-sky.late .handle b {
+    right: calc(100% + 18px);
+    left: auto;
+  }
 }
 
 .hall {
@@ -1786,72 +2032,220 @@ dialog dd {
   color: var(--muted);
 }
 
-.about {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 32px 56px;
-  padding-left: var(--edge-of-scene);
-}
+/* About: the house with its places, a day in it, and how it was made */
 
-.about > section {
-  display: grid;
-  gap: 20px;
-  align-content: start;
-}
-
-.about > section:first-child {
-  padding-top: calc(var(--bar) + 48px);
-}
-
-.about > section:last-child {
-  padding-bottom: 48px;
-}
-
-.credits {
-  display: grid;
-  gap: 8px;
-  padding-left: 20px;
-}
-
-/* The room stays in the window while the text beside it moves. */
-.five-lights {
-  position: sticky;
-  top: var(--bar);
-  grid-area: 1 / 2 / 3;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  align-self: start;
-  height: calc(100svh - var(--bar));
-  min-height: 440px;
-  margin: var(--bar) 0 0;
+.tour {
+  position: relative;
+  display: flex;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
   color: var(--cream);
   background: var(--night);
 }
 
-.five-lights > div {
-  position: relative;
+/* More of the pool than on the start page */
+.tour .scene {
+  --cut: calc((var(--height) - 100cqh) * 0.3);
 }
 
-.five-lights figcaption {
-  padding: 20px 24px 12px;
-  font: 400 var(--size-heading) / 1.2 var(--serif);
+.tour .scene > img {
+  transition:
+    opacity 0.8s,
+    filter 0.8s;
+}
+
+[data-light='evening'] .tour .scene > img {
+  filter: sepia(0.5) saturate(2.1) hue-rotate(-16deg) brightness(0.96);
+}
+
+/* No letters in this sky, so the words stand beside the sun, on the inner side. */
+.tour .handle b {
+  top: calc(50% - 13px);
+  left: calc(100% + 18px);
+  width: max-content;
+}
+
+.tour .late .handle b {
+  right: calc(100% + 18px);
+  left: auto;
+}
+
+.point {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  width: 96px;
+  min-height: 52px;
+  margin: -17px 0 0 -48px;
+  padding: 10px 0 0;
+  font: 600 var(--size-small) / 26px Hind, system-ui, sans-serif;
+  color: var(--cream);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.point::before {
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 5px rgb(7 13 34 / 50%);
+}
+
+.point[aria-pressed='true']::before {
+  background: var(--lamp);
+}
+
+.tour h1 {
+  position: absolute;
+  bottom: 40px;
+  left: var(--edge-of-scene);
+  max-width: 6em;
+  text-shadow: 0 2px 24px rgb(7 13 34 / 75%);
+}
+
+/* A shade for the letters in the lower left corner */
+.tour::after {
+  content: '';
+  position: absolute;
+  inset: 40% 66% 0 0;
+  background: radial-gradient(100% 100% at 0 100%, rgb(7 13 34 / 88%) 20%, transparent);
+  pointer-events: none;
+}
+
+.tour > :is(h1, .place-card) {
+  z-index: 1;
+}
+
+.place-card {
+  position: absolute;
+  right: var(--edge-of-scene);
+  bottom: 40px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  width: 340px;
+  padding-bottom: 10px;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 170px 170px var(--radius-card) var(--radius-card);
+}
+
+.place-card > div {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: inherit;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.place-card img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.place-card > :not(div) {
+  margin: 0 24px;
+}
+
+.place-card a {
+  padding: 9px 0;
+  font-weight: 600;
+}
+
+/* The times of the day in large letters. The present one has its sentence. */
+.day > .on-scene {
+  gap: 0;
+  background: radial-gradient(64% 92% at 0 100%, rgb(7 13 34 / 92%) 24%, transparent);
+}
+
+.day button {
+  min-height: 52px;
+  padding: 0;
+  font: 400 clamp(34px, 3.4vw, 60px) / 1.2 var(--serif);
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+
+.day button:is(:hover, [aria-pressed='true']) {
+  color: var(--lamp);
+}
+
+.day .on-scene p {
+  padding: 2px 0 16px;
+  font-size: 20px;
+}
+
+.invented {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 48px 80px;
+  align-items: start;
+  padding: 104px var(--edge-of-scene) 72px;
+}
+
+.invented > div {
+  display: grid;
+  gap: 18px;
+}
+
+.invented h2 {
+  font-size: var(--size-row);
+}
+
+.invented .actions {
+  margin-top: 8px;
+}
+
+.invented details {
+  grid-column: 1 / -1;
+}
+
+.invented summary {
+  width: max-content;
+  padding: 9px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.invented details > :is(p, ul) {
+  margin-top: 10px;
+}
+
+.five-lights {
+  display: grid;
+  gap: 18px;
+  margin: 0;
 }
 
 .five-lights ul {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 3px;
   max-width: none;
-  padding: 0 24px 24px;
+  padding: 0;
   list-style: none;
 }
 
 .five-lights li img {
   display: block;
   width: 100%;
-  margin-bottom: 8px;
-  border-radius: var(--radius-control);
+  height: auto;
+  aspect-ratio: 3 / 5;
+  object-fit: cover;
+  object-position: 42%;
+  margin-bottom: 10px;
 }
 
 .five-lights b {
@@ -2201,6 +2595,10 @@ dialog form {
     height: auto;
   }
 
+  .walk > .walk-stage {
+    position: relative;
+  }
+
   .walk ul {
     height: auto;
   }
@@ -2219,6 +2617,14 @@ dialog form {
 
 /* A phone on its side has no room for the walk and the bar with the dates in one view. */
 @media (max-height: 520px) {
+  .handle b {
+    display: none;
+  }
+
+  .walk > .walk-stage {
+    position: relative;
+  }
+
   .arrival,
   .walk {
     height: auto;
@@ -2371,6 +2777,72 @@ dialog form {
   }
 }
 
+/* About on a narrow screen: the house, and below it the place that was chosen */
+@media (max-width: 1040px) {
+  .tour {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  .tour .view {
+    flex: none;
+    height: 60svh;
+    min-height: 420px;
+  }
+
+  .tour::after {
+    content: none;
+  }
+
+  .tour h1,
+  .place-card {
+    position: static;
+    width: auto;
+    max-width: none;
+    margin: 0 var(--edge-of-scene);
+  }
+
+  .tour h1 {
+    margin-top: 20px;
+    font-size: var(--size-row);
+  }
+
+  .place-card {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 2px 18px;
+    margin: 14px 0 0;
+    padding: 20px var(--edge-of-scene) 16px;
+    border-radius: 0;
+  }
+
+  .place-card > div {
+    grid-row: 1 / 5;
+    width: 116px;
+    height: 150px;
+    margin: 0;
+    border-radius: 58px 58px 4px 4px;
+  }
+
+  .place-card > :not(div) {
+    margin: 0;
+  }
+
+  .room-behind .hour-window {
+    bottom: 72px;
+  }
+}
+
+@media (max-height: 520px) {
+  .tour .view {
+    height: 380px;
+  }
+
+  .hour-window {
+    bottom: 12px;
+  }
+}
+
 /* Upright pictures: a quarter of their height is ceiling, and the calm wall begins below it. The picture is twice as
    high as wide and 1.047 times as large as its box. */
 @media (max-aspect-ratio: 4/5) {
@@ -2399,6 +2871,15 @@ dialog form {
     height: 100%;
   }
 
+  .above-text > .hour-window {
+    top: calc(54svh - 172px);
+    bottom: auto;
+  }
+
+  .walk-stage .hour-window {
+    bottom: 84px;
+  }
+
   .full-scene.above-text > .on-scene {
     align-content: start;
     padding-top: 24px;
@@ -2414,6 +2895,19 @@ dialog form {
 
   .wordmark span {
     display: none;
+  }
+
+  .hour-window {
+    width: 216px;
+    height: 140px;
+    border-radius: 108px 108px 6px 6px;
+  }
+
+  .in-window {
+    --rise: 50px;
+    bottom: 48px;
+    left: 29px;
+    width: 150px;
   }
 
   .site-header {
@@ -2468,34 +2962,14 @@ dialog form {
     padding-right: 16px;
   }
 
-  .about {
-    grid-template-rows: none;
+  .invented {
     grid-template-columns: minmax(0, 1fr);
-    padding: 0;
-  }
-
-  .about > section {
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-
-  .five-lights {
-    position: static;
-    grid-area: auto;
-    grid-template-rows: 46svh auto auto;
-    height: auto;
-    min-height: 0;
-    margin: 0;
-  }
-
-  .five-lights figcaption {
-    padding: 16px 16px 12px;
+    gap: 48px;
+    padding-top: 64px;
   }
 
   .five-lights ul {
-    gap: 8px;
-    padding: 0 16px 20px;
-    font-size: var(--size-small);
+    font-size: 14px;
   }
 
   .corridor-head .stay-form {
