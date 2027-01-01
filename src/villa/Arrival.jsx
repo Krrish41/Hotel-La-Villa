@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import Photo from '../components/Photo.jsx';
-import { PHOTOS } from '../content.js';
+import { RECEPTION } from '../content.js';
+import { along, getHour, onHour, useHour } from './hour.js';
 import { createNightLight } from './night-light.js';
-import villaDay from './villa-day.webp';
-import villaNight from './villa-night.webp';
+import Scene from './Scene.jsx';
+import { NIGHT } from './VillaView.jsx';
+import villaDay from './villa-day.avif';
+import villaNight from './villa-night.avif';
 
 // The open gate in the picture, as shares of its width and height
 const GATE = { left: 0.4699, right: 0.5301, top: 0.6839, bottom: 0.8386 };
@@ -20,12 +22,14 @@ async function loadImage(src) {
   return image;
 }
 
-// Goes through the gate while the page scrolls: the villa grows, and the courtyard appears in the arch.
-function useWalk(section, stage, scene, courtyard) {
+// Goes through the gate while the page scrolls: the villa grows, and the reception appears in the arch.
+// Everything follows from the scroll position alone, so the way back is the way there.
+function useWalk(section, stage, scene, hall) {
   useEffect(() => {
     // The elements themselves: React empties the refs before the last frame is cancelled.
-    const [area, pinned, villa, photo] = [section, stage, scene, courtyard].map((ref) => ref.current);
+    const [area, pinned, villa, photo] = [section, stage, scene, hall].map((ref) => ref.current);
     const viewBox = pinned.querySelector('.view');
+    const title = villa.querySelector('.sky-title');
     let frame = 0;
     const draw = () => {
       frame = 0;
@@ -40,6 +44,9 @@ function useWalk(section, stage, scene, courtyard) {
       const radius = ((GATE.right - GATE.left) / 2) * w * zoom;
       const inset = [screenY(GATE.top), view.w - screenX(GATE.right), view.h - screenY(GATE.bottom), screenX(GATE.left)];
       villa.style.transform = zoom > 1 ? `scale(${zoom})` : '';
+      // The letters are above the window by then. Left in, their mask grows 30 times as large, and Chromium drops other
+      // layers for it: title, header and dates were gone after the way back.
+      title.style.display = zoom > 3.2 ? 'none' : '';
       photo.style.visibility = p > 0.02 ? 'visible' : 'hidden';
       photo.style.opacity = clamp((p - 0.02) / 0.14);
       photo.style.clipPath =
@@ -62,7 +69,7 @@ function useWalk(section, stage, scene, courtyard) {
       window.removeEventListener('scroll', ask);
       window.removeEventListener('resize', ask);
     };
-  }, [section, stage, scene, courtyard]);
+  }, [section, stage, scene, hall]);
 }
 
 // The first pages of the walk. `children` is the bar with the dates, which stays in view all the way.
@@ -71,11 +78,10 @@ export default function Arrival({ children }) {
   const stage = useRef(null);
   const scene = useRef(null);
   const canvas = useRef(null);
-  const courtyard = useRef(null);
-  const light = useRef(null);
-  const [isNight, setIsNight] = useState(false);
+  const hall = useRef(null);
   const [isLit, setIsLit] = useState(false);
-  useWalk(section, stage, scene, courtyard);
+  const hour = useHour();
+  useWalk(section, stage, scene, hall);
 
   useEffect(() => {
     if (isStill()) return;
@@ -126,7 +132,9 @@ export default function Arrival({ children }) {
         night.destroy();
         return;
       }
-      light.current = night;
+      const followHour = () => night.setNight(along(NIGHT, getHour()));
+      night.setNight(along(NIGHT, getHour()), true);
+      const stopHour = onHour(followHour);
       const sizes = new ResizeObserver(fit);
       sizes.observe(element);
       // Out of view nothing is drawn.
@@ -139,6 +147,7 @@ export default function Arrival({ children }) {
       const wait = setTimeout(showAround, 900);
       setIsLit(true);
       cleanUp.push(() => {
+        stopHour();
         clearTimeout(wait);
         clearInterval(tour);
         sizes.disconnect();
@@ -152,15 +161,9 @@ export default function Arrival({ children }) {
     });
     return () => {
       isGone = true;
-      light.current = null;
       cleanUp.forEach((step) => step());
     };
   }, []);
-
-  const switchLight = () => {
-    setIsNight(!isNight);
-    light.current?.setNight(!isNight, 0.5, 0.78);
-  };
 
   return (
     <section className="arrival" ref={section}>
@@ -169,25 +172,22 @@ export default function Arrival({ children }) {
           <div className="scene" ref={scene}>
             <img
               src={villaDay}
-              width="2016"
-              height="1134"
+              width="2560"
+              height="1440"
               fetchPriority="high"
               alt="Two-storey villa with an open wooden gate, olive trees and a long pool in front"
             />
-            {isNight && !isLit && <img src={villaNight} width="2016" height="1134" alt="" />}
+            {!isLit && <img src={villaNight} width="2560" height="1440" alt="" style={{ opacity: along(NIGHT, hour) }} />}
             <canvas ref={canvas} className={isLit ? 'lit' : undefined} aria-hidden="true" />
             {/* The sky is the mask, so the trees and the roof stand in front of the letters. */}
             <div className="sky-title">
               <h1>La Villa</h1>
             </div>
           </div>
-          <div className="courtyard" ref={courtyard}>
-            <Photo photo={PHOTOS.courtyard} loading="lazy" />
-            <p className="display">100 rooms around a courtyard</p>
+          <div className="hall" ref={hall}>
+            <Scene {...RECEPTION} />
+            <p className="display">100 rooms, 100 keys</p>
           </div>
-          <button type="button" className="light-switch" aria-pressed={isNight} onClick={switchLight}>
-            {isNight ? 'Back to day' : 'Let it be night'}
-          </button>
         </div>
         {children}
       </div>

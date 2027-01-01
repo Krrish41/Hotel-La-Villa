@@ -5,8 +5,6 @@ import AmenityIncome from './admin/AmenityIncome.jsx';
 import Bookings from './admin/Bookings.jsx';
 import Dashboard from './admin/Dashboard.jsx';
 import Ratings from './admin/Ratings.jsx';
-import { DEMO_MODE } from './api.js';
-import DemoBar from './components/DemoBar.jsx';
 import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import About from './pages/About.jsx';
@@ -26,10 +24,7 @@ function Site() {
 
   return (
     <>
-      <div className="site-top">
-        {DEMO_MODE && <DemoBar />}
-        <Header key={pathname} />
-      </div>
+      <Header key={pathname} overSky={pathname === '/'} />
       <main>
         <Outlet />
       </main>
@@ -45,10 +40,10 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="booking" element={<Booking />} />
         <Route path="rooms/:slug" element={<Room />} />
-        <Route path="dining" element={<Amenity name="dining" />} />
-        <Route path="spa" element={<Amenity name="spa" />} />
-        <Route path="gym" element={<Amenity name="gym" />} />
-        <Route path="swimming" element={<Amenity name="swimming" />} />
+        <Route path="dining" element={<Amenity key="dining" name="dining" />} />
+        <Route path="spa" element={<Amenity key="spa" name="spa" />} />
+        <Route path="gym" element={<Amenity key="gym" name="gym" />} />
+        <Route path="swimming" element={<Amenity key="swimming" name="swimming" />} />
         <Route path="aboutus" element={<About />} />
         <Route path="feedback" element={<Feedback />} />
         <Route path="login" element={<Login />} />

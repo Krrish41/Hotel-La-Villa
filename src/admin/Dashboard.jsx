@@ -3,11 +3,15 @@ import { ROOM_CAPACITY } from '../../backend/pricing.js';
 import { DEMO_MODE, useApi } from '../api.js';
 import { count, formatDay, formatMoney, formatMonth } from '../format.js';
 import { useTitle } from '../useTitle.js';
+import Columns from './Charts.jsx';
 import HouseTonight from './HouseTonight.jsx';
 import Loaded from './Loaded.jsx';
 
 const REFRESH_MS = 10000;
 const ALL_ROOMS = Object.values(ROOM_CAPACITY).reduce((a, b) => a + b, 0);
+
+const INCOME = [{ key: 'rooms', name: 'Rooms', color: 'first' }, { key: 'amenities', name: 'Extras', color: 'second' }];
+const byDay = (rows) => rows.map((r) => ({ ...r, key: r.date, label: formatDay(r.date), short: String(Number(r.date.slice(8))) }));
 
 function GuestList({ title, guests, filter, linkText, empty }) {
   return (
@@ -29,31 +33,6 @@ function GuestList({ title, guests, filter, linkText, empty }) {
   );
 }
 
-// A table whose middle column is a bar, so every value can be read without the picture.
-function Bars({ title, rows, highest = Math.max(...rows.map((r) => r.value), 1), children }) {
-  return (
-    <section>
-      <h2>{title}</h2>
-      <table className="bars">
-        <tbody>
-          {rows.map(({ label, value, text }) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td className="bar" aria-hidden="true">
-                <span style={{ width: `${(value / highest) * 100}%` }} />
-              </td>
-              <td className="number">{text}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>{children}</p>
-    </section>
-  );
-}
-
-const moneyRows = (rows, label) => rows.map((r) => ({ label: label(r), value: r.total, text: formatMoney(r.total) }));
-
 function SampleNote({ bookings }) {
   return (
     <p className="muted">
@@ -61,7 +40,7 @@ function SampleNote({ bookings }) {
       {!DEMO_MODE && (
         <>
           {' '}
-          <code>npm run sample-data</code> puts it back, as the README describes.
+          <code>npm run sample-data</code> puts the sample data back, as the README describes.
         </>
       )}
     </p>
@@ -79,7 +58,7 @@ export default function Dashboard() {
         {({ today, arriving, leaving, availability, weekly, days, months, nights, sampleBookings }) => (
           <>
             {sampleBookings > 0 && <SampleNote bookings={sampleBookings} />}
-            <HouseTonight {...availability} />
+            <HouseTonight staffAvailable={availability.staffAvailable} refreshMs={REFRESH_MS} />
             <div className="columns">
               <GuestList
                 title="Arriving"
@@ -95,21 +74,31 @@ export default function Dashboard() {
                 linkText="See who leaves"
                 empty="Nobody leaves today."
               />
-              <Bars
-                title="Rooms taken, next 7 nights"
-                highest={ALL_ROOMS}
-                rows={nights.map((n) => ({ label: formatDay(n.date), value: n.taken, text: String(n.taken) }))}
-              >
-                A full bar means that all {ALL_ROOMS} rooms are taken.
-              </Bars>
-              <Bars title="Income of the last 7 days" rows={moneyRows(days, (d) => formatDay(d.date))}>
-                Together <strong>{formatMoney(weekly.totalSales)}</strong>: {formatMoney(weekly.roomSales)} for rooms and{' '}
-                {formatMoney(weekly.amenitiesSales)} for amenities.
-              </Bars>
-              <Bars title="Income by month" rows={moneyRows(months, (m) => formatMonth(m.month))}>
-                By the day of booking. This month so far: {formatMoney(months.at(-1).rooms)} for rooms and{' '}
-                {formatMoney(months.at(-1).amenities)} for amenities.
-              </Bars>
+              <Columns
+                title="Arrivals and departures, next 14 days"
+                rows={byDay(nights)}
+                series={[{ key: 'arriving', name: 'Arriving', color: 'first' }, { key: 'leaving', name: 'Leaving', color: 'second' }]}
+              />
+              <Columns
+                title="Rooms taken, next 14 nights"
+                rows={byDay(nights)}
+                series={[{ key: 'taken', name: 'Taken', color: 'first' }]}
+                note={`The hotel has ${ALL_ROOMS} rooms.`}
+              />
+              <Columns
+                title="Income of the last 7 days"
+                rows={byDay(days)}
+                series={INCOME}
+                format={formatMoney}
+                note={`${formatMoney(weekly.totalSales)} in total, by the day of booking.`}
+              />
+              <Columns
+                title="Income by month"
+                rows={months.map((m) => ({ ...m, key: m.month, label: formatMonth(m.month), short: formatMonth(m.month).slice(0, 3) }))}
+                series={INCOME}
+                format={formatMoney}
+                note="By the day of booking. This month is not over yet."
+              />
             </div>
           </>
         )}

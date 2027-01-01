@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../app.js';
 import { DEMO_ADMIN, loadConfig } from '../config.js';
-import { ROOM_CAPACITY, busiestNight } from '../pricing.js';
+import { ROOMS, ROOM_CAPACITY, assignRooms, busiestNight } from '../pricing.js';
 import { createSampleData } from '../sample-data.js';
 import { createMemoryStore } from '../store.memory.js';
 import { createMysqlStore, createPool } from '../store.mysql.js';
@@ -372,15 +372,17 @@ describe('dashboard numbers', () => {
     assert.deepEqual([months.length, months[0].month, months[5].month, months[5].total], [6, '2026-10', '2027-03', 23300]);
   });
 
-  it('list who arrives and leaves today, and the rooms taken on the next 7 nights', async () => {
+  it('list who arrives and leaves today, and the coming 14 nights', async () => {
     const arriving = (await book({ checkIn: '2027-03-10', checkOut: '2027-03-12' })).body.id;
     const leaving = (await book({ checkIn: '2027-03-09', checkOut: '2027-03-10' })).body.id;
 
     const { body } = await call('GET', '/api/admin/stats', { token: admin });
     assert.deepEqual(body.arriving, [{ id: arriving, customer_name: 'Zoë Fernandes', room_type: 'Double Bed' }]);
     assert.deepEqual(body.leaving.map((b) => b.id), [leaving]);
-    assert.deepEqual(body.nights.map((n) => n.taken), [1, 1, ...Array(5).fill(0)]);
-    assert.equal(body.nights[6].date, '2027-03-16');
+    assert.deepEqual(body.nights.map((n) => n.taken), [1, 1, ...Array(12).fill(0)]);
+    assert.deepEqual(body.nights.map((n) => n.arriving), [1, ...Array(13).fill(0)]);
+    assert.deepEqual(body.nights.map((n) => n.leaving), [1, 0, 1, ...Array(11).fill(0)]);
+    assert.equal(body.nights[13].date, '2027-03-23');
     assert.equal(body.sampleBookings, 0);
   });
 
@@ -394,6 +396,60 @@ describe('dashboard numbers', () => {
     assert.deepEqual(rows, [
       { id, customer_name: 'Zoë Fernandes', booking_date: '2027-03-10', check_in_date: '2027-03-20', check_out_date: '2027-03-23', amenity_cost: 2000 },
     ]);
+  });
+});
+
+describe('calendar', () => {
+  it('shows the free rooms of every single night', async () => {
+    await fillSuites(10, { checkIn: '2027-03-20', checkOut: '2027-03-21' });
+    await book({ checkIn: '2027-03-21', checkOut: '2027-03-22' });
+
+    const { nights } = (await call('GET', '/api/calendar?from=2027-03-19&to=2027-03-23')).body;
+    assert.deepEqual(nights.map((n) => n.date), ['2027-03-19', '2027-03-20', '2027-03-21', '2027-03-22']);
+    assert.deepEqual(nights.map((n) => n.free['Four Bed Suite']), [10, 0, 10, 10]);
+    assert.deepEqual(nights.map((n) => n.free['Double Bed']), [20, 20, 19, 20]);
+  });
+
+  it('refuses a span that is empty, turned around or too long', async () => {
+    for (const span of ['from=2027-03-19&to=2027-03-19', 'from=2027-03-19&to=2027-03-18', 'from=2027-01-01&to=2028-01-01', 'from=2027-03-19']) {
+      assert.equal((await call('GET', `/api/calendar?${span}`)).status, 400, span);
+    }
+  });
+});
+
+describe('room plan', () => {
+  const sampleStays = () => createSampleData(NOW).bookings.map((b, i) => ({ id: i + 1, ...b }));
+
+  it('has a number for every room and knows who sleeps there tonight', async () => {
+    const { id } = (await book({ checkIn: '2027-03-10', checkOut: '2027-03-12' })).body;
+    const later = (await book({ checkIn: '2027-03-12', checkOut: '2027-03-13' })).body.id;
+
+    assert.equal((await call('GET', '/api/admin/rooms')).status, 401);
+    const { date, rooms } = (await call('GET', '/api/admin/rooms', { token: admin })).body;
+    assert.equal(date, '2027-03-10');
+    assert.equal(new Set(rooms.map((r) => r.number)).size, 100);
+    const taken = rooms.filter((r) => r.guest);
+    assert.deepEqual(taken.map((r) => [r.guest.id, r.type, r.guest.total_price]), [[id, 'Double Bed', 10000]]);
+    assert.deepEqual(rooms.filter((r) => r.next).map((r) => r.next.id), [later]);
+  });
+
+  it('finds a room for every stay, and no room has two guests on one night', () => {
+    const stays = sampleStays();
+    const numbers = assignRooms(stays);
+    assert.equal(numbers.size, stays.length);
+    for (const { number, type } of ROOMS) {
+      const own = stays.filter((s) => numbers.get(s.id) === number).sort((a, b) => a.check_in_date.localeCompare(b.check_in_date));
+      assert.ok(own.every((s) => s.room_type === type));
+      assert.ok(own.every((s, i) => i === 0 || own[i - 1].check_out_date <= s.check_in_date), `two guests in ${number}`);
+    }
+  });
+
+  it('keeps the room of a guest when somebody books who arrives later', () => {
+    const stays = sampleStays();
+    const before = assignRooms(stays);
+    const late = { id: 99999, room_type: 'Single Bed', check_in_date: '2027-03-11', check_out_date: '2027-03-12' };
+    const after = assignRooms([...stays, late]);
+    for (const s of stays.filter((b) => b.check_in_date <= '2027-03-10')) assert.equal(after.get(s.id), before.get(s.id));
   });
 });
 

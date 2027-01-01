@@ -4,7 +4,9 @@ import { addDays, formatDate, formatDateTime, nightsBetween, parseDate } from '.
 import {
   AMENITIES,
   ROOM_CAPACITY,
+  ROOMS,
   amenityPrice,
+  assignRooms,
   buildQuote,
   freeRooms,
   isDifferentStay,
@@ -15,7 +17,8 @@ import {
 const STAFF = 200;
 const STAFF_PER_ROOM = 2;
 const DAYS_SHOWN = 7;
-const NIGHTS_SHOWN = 7;
+const NIGHTS_SHOWN = 14;
+const CALENDAR_NIGHTS = 100; // the most nights one request for the calendar can ask for
 const MONTHS_SHOWN = 6;
 const MAX_PRICE = 99999999.99; // DECIMAL(10,2) in schema.sql
 
@@ -65,7 +68,7 @@ function readPrice(value) {
 }
 
 function readRating(value) {
-  if (!Number.isInteger(value) || value < 1 || value > 5) refuse('Give both ratings, from 1 to 5 stars.');
+  if (!Number.isInteger(value) || value < 1 || value > 5) refuse('Give both ratings, from 1 to 5.');
   return value;
 }
 
@@ -104,7 +107,7 @@ const readGiven = (readers, input) =>
       .map(([key, read]) => [key, read(input[key])])
   );
 
-const soldOut = (roomType) => refuse(`No ${roomType} room is free on every night of this stay.`, 409);
+const soldOut = () => refuse('No room of this type is free on every night of this stay.', 409);
 
 const amenityIncome = (bookings) =>
   bookings.reduce((sum, b) => sum + b.amenities.reduce((s, id) => s + amenityPrice(id), 0), 0);
@@ -142,6 +145,25 @@ export function createRoutes({ store, clock = () => new Date() }) {
     return { status: 200, body: { checkIn, checkOut, free: Object.fromEntries(free) } };
   }
 
+  // Free rooms of every type for each single night, for the calendar.
+  async function calendar({ query }) {
+    const from = readDate(query.from, 'From');
+    const to = readDate(query.to, 'To');
+    const length = nightsBetween(from, to);
+    if (length < 1 || length > CALENDAR_NIGHTS) refuse(`Ask for 1 to ${CALENDAR_NIGHTS} nights.`);
+    const stays = await store.staysBetween(from, to);
+    const nights = Array.from({ length }, (_, i) => {
+      const date = formatDate(addDays(new Date(`${from}T12:00:00`), i));
+      const taken = stays.filter((s) => s.check_in_date <= date && s.check_out_date > date);
+      const free = Object.entries(ROOM_CAPACITY).map(([type, rooms]) => [
+        type,
+        Math.max(rooms - taken.filter((s) => s.room_type === type).length, 0),
+      ]);
+      return { date, free: Object.fromEntries(free) };
+    });
+    return { status: 200, body: { nights } };
+  }
+
   async function createBooking({ body }) {
     const guest = { name: readName(body.name), email: readEmail(body.email), phone: readPhone(body.phone) };
     const { quote, problem } = buildQuote(body);
@@ -150,7 +172,7 @@ export function createRoutes({ store, clock = () => new Date() }) {
     if (quote.checkIn < formatDate(addDays(clock(), -1))) refuse('The check-in date is in the past.');
 
     const id = await store.insertBooking({ ...guest, ...quote, bookedAt: formatDateTime(clock()) });
-    if (id === null) soldOut(quote.roomType);
+    if (id === null) soldOut();
     const { roomType, nights, total } = quote;
     return { status: 201, body: { id, roomType, nights, totalPrice: total } };
   }
@@ -212,7 +234,8 @@ export function createRoutes({ store, clock = () => new Date() }) {
     );
     const [sales, stays, arriving, leaving, sampleBookings] = await Promise.all([
       store.bookingsSince(`${months[0]}-01 00:00:00`),
-      store.staysBetween(today(), formatDate(addDays(now, NIGHTS_SHOWN))),
+      // From yesterday on, so that guests who leave today are in it.
+      store.staysBetween(formatDate(addDays(now, -1)), formatDate(addDays(now, NIGHTS_SHOWN))),
       store.searchBookings({ checkIn: today() }),
       store.searchBookings({ checkOut: today() }),
       store.countSampleBookings(),
@@ -235,7 +258,12 @@ export function createRoutes({ store, clock = () => new Date() }) {
         weekly: { totalSales: week.total, amenitiesSales: week.amenities, roomSales: week.rooms },
         days: days.map((date) => ({ date, ...income(bookedIn(date)) })),
         months: months.map((month) => ({ month, ...income(bookedIn(month)) })),
-        nights: nights.map((date) => ({ date, taken: staysOn(date).length })),
+        nights: nights.map((date) => ({
+          date,
+          taken: staysOn(date).length,
+          arriving: stays.filter((s) => s.check_in_date === date).length,
+          leaving: stays.filter((s) => s.check_out_date === date).length,
+        })),
         arriving: arriving.map(guestAndRoom),
         leaving: leaving.map(guestAndRoom),
         availability: {
@@ -246,6 +274,23 @@ export function createRoutes({ store, clock = () => new Date() }) {
         sampleBookings,
       },
     };
+  }
+
+  // Every room of the house with its guest of this night, or null, and the next booking after that.
+  async function roomPlan({ query }) {
+    const date = query.date ? readDate(query.date, 'Date') : today();
+    const bookings = await store.searchBookings({});
+    const numbers = assignRooms(bookings);
+    const byRoom = Map.groupBy(bookings, (b) => numbers.get(b.id));
+    const rooms = ROOMS.map((room) => {
+      const stays = (byRoom.get(room.number) ?? []).sort((a, b) => a.check_in_date.localeCompare(b.check_in_date));
+      return {
+        ...room,
+        guest: stays.find((s) => s.check_in_date <= date && s.check_out_date > date) ?? null,
+        next: stays.find((s) => s.check_in_date > date) ?? null,
+      };
+    });
+    return { status: 200, body: { date, rooms } };
   }
 
   async function amenityStats() {
@@ -280,12 +325,14 @@ export function createRoutes({ store, clock = () => new Date() }) {
   return [
     { method: 'GET', path: '/api/health', handle: health },
     { method: 'GET', path: '/api/availability', handle: availability },
+    { method: 'GET', path: '/api/calendar', handle: calendar },
     { method: 'POST', path: '/api/bookings', handle: createBooking },
     { method: 'POST', path: '/api/feedback', handle: createFeedback },
     { method: 'GET', path: '/api/admin/bookings', admin: true, handle: listBookings },
     { method: 'PUT', path: '/api/admin/bookings/:id', admin: true, handle: updateBooking },
     { method: 'DELETE', path: '/api/admin/bookings/:id', admin: true, handle: deleteBooking },
     { method: 'GET', path: '/api/admin/stats', admin: true, handle: stats },
+    { method: 'GET', path: '/api/admin/rooms', admin: true, handle: roomPlan },
     { method: 'GET', path: '/api/admin/feedback', admin: true, handle: listFeedback },
     { method: 'GET', path: '/api/admin/amenities/stats', admin: true, handle: amenityStats },
     { method: 'GET', path: '/api/admin/amenities/bookings', admin: true, handle: amenityBookings },

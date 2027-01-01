@@ -4,7 +4,7 @@ import { currentAdmin, logOut } from '../api.js';
 const PAGES = [
   ['/dashboard', 'Today'],
   ['/userdetails', 'Bookings'],
-  ['/amenities', 'Amenities'],
+  ['/amenities', 'Extras'],
   ['/roomratings', 'Ratings'],
 ];
 

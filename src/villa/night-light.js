@@ -1,4 +1,4 @@
-// Draws the villa by day and opens the night in it: along the path of the pointer, or as a circle over everything.
+// Draws the villa in the light of the hour. Along the path of the pointer it opens the other side: the night by day, the day by night.
 // Both pictures have the same frame, 1344 x 756 in the numbers below.
 const VERTEX = `#version 300 es
 in vec2 corner;
@@ -13,8 +13,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 at;
 uniform sampler2D day, night, trail;
-uniform vec2 origin;
-uniform float time, reach;
+uniform float time, hour;
 out vec4 color;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -38,8 +37,7 @@ void main() {
   float n = noise(at * vec2(21.0, 12.0) + time * 0.12) * 0.65 + noise(at * vec2(55.0, 31.0) - time * 0.1) * 0.35;
   float painted = texture(trail, at).r;
   float m = smoothstep(0.1, 0.72, painted + (n - 0.5) * 0.3 * smoothstep(0.0, 0.2, painted));
-  float away = distance(at * vec2(1.7778, 1.0), origin * vec2(1.7778, 1.0)) + (n - 0.5) * 0.2;
-  m = max(m, 1.0 - smoothstep(reach - 0.3, reach, away));
+  m = mix(hour, hour < 0.5 ? 1.0 : 0.0, m);
 
   vec3 light = texture(day, uv).rgb;
   vec3 dark = texture(night, uv).rgb;
@@ -55,6 +53,7 @@ void main() {
 const TRAIL = { width: 256, height: 144 };
 const TOO_SLOW = 80; // milliseconds for one picture
 const TICK = 1000 / 60; // the speeds below are per tick, so they are the same on every screen
+const SHORTEST = 9.8; // milliseconds between two pictures
 
 function compile(gl, type, source) {
   const shader = gl.createShader(type);
@@ -73,7 +72,7 @@ export function createNightLight(canvas, dayImage, nightImage) {
   gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
   gl.linkProgram(program);
   gl.useProgram(program);
-  const uniform = Object.fromEntries(['crop', 'origin', 'time', 'reach', 'day', 'night', 'trail'].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const uniform = Object.fromEntries(['crop', 'time', 'hour', 'day', 'night', 'trail'].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -98,8 +97,8 @@ export function createNightLight(canvas, dayImage, nightImage) {
   });
 
   let frame = 0;
-  let isNight = false;
-  let reach = 0;
+  let goal = 0; // share of the night, from 0 to 1
+  let share = 0;
   let last = null; // where the brush was, null if it is lifted
   let next = null;
   let ink = 0; // ticks until the trail has faded away
@@ -130,17 +129,17 @@ export function createNightLight(canvas, dayImage, nightImage) {
 
   const draw = (now) => {
     frame = requestAnimationFrame(draw);
-    // Behind the courtyard nobody sees the villa.
+    // Behind the reception nobody sees the villa.
     if (canvas.checkVisibility?.({ visibilityProperty: true }) === false) return;
-    // A screen with 120 pictures a second or more gets every second one.
-    if (now - drawn < TICK * 0.7) return;
+    // Fast screens get 60 to 100 pictures a second: in smaller steps the trail would not fade away completely, because
+    // its canvas has only 256 shades.
+    if (now - drawn < SHORTEST) return;
     const ticks = Math.min(4, (now - drawn) / TICK);
     drawn = now;
-    const goal = isNight ? 2.6 : 0;
-    reach += Math.sign(goal - reach) * Math.min(Math.abs(goal - reach), 0.026 * ticks);
+    share += (goal - share) * (1 - 0.9 ** ticks);
     if (ink > 0) paint(ticks);
     gl.uniform1f(uniform.time, now / 1000);
-    gl.uniform1f(uniform.reach, reach);
+    gl.uniform1f(uniform.hour, share);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
@@ -154,9 +153,9 @@ export function createNightLight(canvas, dayImage, nightImage) {
     lift() {
       next = last = null;
     },
-    setNight(night, x, y) {
-      isNight = night;
-      gl.uniform2f(uniform.origin, x, y);
+    setNight(next, atOnce) {
+      goal = next;
+      if (atOnce) share = next;
     },
     resize(width, height, cropLeft, cropWidth) {
       canvas.width = width;

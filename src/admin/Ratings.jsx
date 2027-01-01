@@ -19,7 +19,7 @@ export default function Ratings() {
           ) : (
             <>
               <p>
-                Average of {count(rows.length, 'guest')}, out of 5: amenities <strong>{average(rows, 'amenities_rating')}</strong>, staff
+                Average of {count(rows.length, 'guest')}, out of 5: extras <strong>{average(rows, 'amenities_rating')}</strong>, staff
                 and service <strong>{average(rows, 'hospitality_rating')}</strong>
               </p>
               <table className="stack">
@@ -27,7 +27,7 @@ export default function Ratings() {
                   <tr>
                     <th scope="col">Guest</th>
                     <th scope="col">Date</th>
-                    <th scope="col">Amenities</th>
+                    <th scope="col">Extras</th>
                     <th scope="col">Service</th>
                     <th scope="col">Comment</th>
                   </tr>
@@ -40,7 +40,7 @@ export default function Ratings() {
                         <small>{r.email}</small>
                       </td>
                       <td>{formatDay(r.submitted_at)}</td>
-                      <td data-label="Amenities">{r.amenities_rating} of 5</td>
+                      <td data-label="Extras">{r.amenities_rating} of 5</td>
                       <td data-label="Service">{r.hospitality_rating} of 5</td>
                       <td>{r.comments ?? 'No comment'}</td>
                     </tr>

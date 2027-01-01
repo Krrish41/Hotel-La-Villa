@@ -1,35 +1,36 @@
 # Hotel La Villa
 
-A booking site for a made-up hotel, with a dashboard for its manager. Guests pick dates, see which rooms are free and book one. The manager sees who arrives, what is taken and what came in, and can change or delete bookings. It is a student project built with React, Express and MySQL.
+A booking site for a made-up hotel, with a dashboard for its manager. Guests pick dates, see which rooms are free and book one. The manager sees who arrives, which rooms are taken and what the income is, and can change or delete bookings. It is a student project built with React, Express and MySQL.
 
-**Try it:** https://krrish41.github.io/Hotel-La-Villa/
+**Try it:** https://hotel-la-villa.vercel.app
 
 The hosted version is a demo without a server. It runs the same booking rules in your browser and keeps everything there, so nobody else sees what you book. To open the manager pages, click **Manager** and log in with `demo.manager@example.com` and `demo-admin-123`.
 
 ![Start page: a villa by day, with the night and lit windows where the pointer has been](docs/day-and-night.jpg)
 
-On the start page the pointer, or a finger, opens the night inside the day. Scrolling leads through the gate into the courtyard and past the rooms.
+The sun at the top of every page sets the hour. Drag it, and the light in the rooms changes from morning to lamplight. On the start page the pointer shows the villa by night, and scrolling leads through the gate, past the reception and through the four rooms.
+
+![The Double Bed room at 9:00, 18:00 and 21:30](docs/one-room-three-hours.jpg)
 
 ## What it does
 
 For guests:
 
-- Free rooms and the total price for any stay of up to 60 nights
+- A calendar that shows the price and the free rooms of every night, and the total for a stay of up to 60 nights
 - Four room types and four extras (spa, gym, breakfast, airport transfer)
 - A summary after booking, with a booking number to copy
-- A feedback form with two ratings and a comment
+- A feedback page with two ratings and a comment
 
 For the manager:
 
-- The house tonight: one window per room, lit if the room is taken
-- Arrivals and departures of the day, staff that is not assigned
-- Income by month and by day, and rooms taken on the next 7 nights, refreshed every 10 seconds
+- The house tonight: 100 windows with room numbers, lit if the room is taken. A click shows the guest, the dates and what the guest has to pay
+- Arrivals, departures and rooms taken for the next 14 days, income by month and by day, refreshed every 10 seconds
 - Search in bookings by name, email, phone, room and dates. The address of the page keeps the filters
-- Editing a booking. If the stay changes, the price is worked out again and the rooms are checked again
+- Editing a booking. If the stay or the extras change, the price is worked out again and the rooms are checked again
 - Export of the filtered bookings as CSV for Excel or Google Sheets
-- Income per amenity with the bookings behind it, and all ratings with their average
+- Income per extra with the bookings behind it, and all ratings with their average
 
-It works with the keyboard and on a phone 360 pixels wide. If the system asks for reduced motion, the villa stands still and a button switches between day and night.
+It works with the keyboard and on a phone 360 pixels wide. If the system asks for reduced motion, the rooms lie below each other without the walk, and the sun still changes the light.
 
 ![Manager page: a house with 100 windows, lit for the rooms that are taken tonight](docs/manager-today.jpg)
 
@@ -46,7 +47,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173/Hotel-La-Villa/, click **Manager** and log in with the demo login from above. It stands in `.env`, together with the other settings.
+Open http://localhost:5173, click **Manager** and log in with the demo login from above. It is in `.env`, together with the other settings.
 
 On the first start the empty database fills itself with sample guests, bookings and ratings of the last months up to today, so the manager pages have something to show. This command puts them back, with new dates, and keeps the bookings you made yourself:
 
@@ -58,7 +59,7 @@ Only your own computer can reach the API and the database. For a public server, 
 
 Without `.env`, `npm run dev` starts the demo, and you don't need Docker.
 
-## How it works
+## How the code is organised
 
 Two guests who book the last room at the same moment can't both get it. The server locks the row of the room type, counts the stays on every night, and only then saves the booking. The test for this sends 30 bookings for 10 suites at once and expects exactly 10 to succeed.
 
@@ -68,18 +69,20 @@ The rules live in files without any framework: [pricing.js](backend/pricing.js) 
 | --- | --- |
 | `GET /api/health` | Says whether the database answers |
 | `GET /api/availability` | Free rooms per type for a stay |
+| `GET /api/calendar` | Free rooms per type for every night between two dates |
 | `POST /api/bookings` | Books a room. The server works out the price |
 | `POST /api/feedback` | Saves a rating |
 | `POST /api/admin-login` | Gives the manager a token for one hour |
 | `GET /api/admin/bookings` | Searches bookings |
 | `PUT`, `DELETE /api/admin/bookings/:id` | Changes or deletes a booking |
 | `GET /api/admin/stats` | Numbers for the start page of the manager |
-| `GET /api/admin/amenities/stats`, `/bookings` | Income per amenity and the bookings behind it |
+| `GET /api/admin/rooms` | The hundred rooms of tonight with their guests |
+| `GET /api/admin/amenities/stats`, `/bookings` | Income per extra and the bookings behind it |
 | `GET /api/admin/feedback` | All ratings |
 
-Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked.
+Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked for the rest of that time.
 
-The night is drawn by [night-light.js](src/villa/night-light.js), a small WebGL shader without a library. It blends two pictures of the same frame along the path of the pointer. Without WebGL, or if one picture takes longer than 80 ms to draw, the page shows the plain pictures.
+The rooms, the breakfast table and the reception are built and rendered in Blender, [each light separately](render/README.md): morning, noon, evening, moon and lamps. [room-light.js](src/villa/room-light.js), a WebGL shader without a library, adds the lights up for the hour on the slider, so there are no steps between day and night. The distance of every point is stored too, which lets the view follow the pointer a little. [night-light.js](src/villa/night-light.js) shows the night at the villa. Without WebGL, or if one picture takes too long to draw (30 ms in a room, 80 ms at the villa), the page shows finished pictures of the day, the evening and the night.
 
 ## Tests
 
@@ -90,15 +93,15 @@ npm run test:e2e            # the demo in a browser, computer and phone size
 cd backend && npm ci && npm test
 ```
 
-The API tests use memory instead of MySQL. The comment at the top of [api.test.js](backend/test/api.test.js) says how to run them with MySQL. GitHub Actions runs all of them on every push, the API tests both ways, and publishes the demo if they pass.
+The API tests use memory instead of MySQL. The comment at the top of [api.test.js](backend/test/api.test.js) says how to run them with MySQL. GitHub Actions runs all of them on every push, the API tests both ways.
 
 ## Limits
 
 - No payment, and no emails to guests.
-- One manager account, set in the settings of the server.
+- One manager account, set in the environment variables of the server.
 - Guests can't look up or cancel a booking themselves.
 - The demo login is public and protects nothing. It only opens the data in your own browser or on your own computer.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://krrish41.github.io/Hotel-La-Villa/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist: the picture by day comes from Google’s image generator, the one by night was calculated from it. The fonts Rozha One and Hind are under the SIL Open Font License.
+The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://hotel-la-villa.vercel.app/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist: the picture by day comes from Google’s image generator, the one by night was calculated from it. Most of the furniture and all fabrics, woods and tiles in the rendered rooms come from [Poly Haven](https://polyhaven.com) under CC0. The fonts Rozha One and Hind are under the SIL Open Font License.

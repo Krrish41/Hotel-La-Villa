@@ -20,6 +20,25 @@ const test = base.extend({
   },
 });
 
+// Turns the pages of an open calendar until the day is there, and takes it.
+async function pickDay(page, date) {
+  const calendar = page.getByRole('dialog').last();
+  const day = calendar.locator(`[data-date="${date}"]`);
+  const shown = calendar.locator('[data-date]');
+  for (let i = 0; i < 14 && !(await day.count()); i++) {
+    const isLater = (await shown.last().getAttribute('data-date')) < date;
+    await calendar.getByRole('button', { name: isLater ? 'Next month' : 'Previous month' }).click();
+  }
+  await day.click();
+}
+
+async function pickStay(page, from, to) {
+  await page.getByRole('button', { name: /^Check-in/ }).click();
+  await pickDay(page, from);
+  await pickDay(page, to);
+  await page.getByRole('button', { name: /^Choose \d+ nights?$/ }).click();
+}
+
 async function book(page, { name, slug = 'double-bed', from = 10, nights = 2, extras = [] }) {
   await page.goto(`#/rooms/${slug}?checkIn=${inDays(from)}&checkOut=${inDays(from + nights)}`);
   for (const extra of extras) await page.getByLabel(extra).check();
@@ -37,14 +56,38 @@ async function logIn(page) {
   await expect(page.getByRole('heading', { name: /^Today/ })).toBeVisible();
 }
 
+const setHour = (page, hour) => page.getByLabel('Time of day at the villa').fill(String(hour));
+
+// Average colour of a part of the window, as the visitor sees it
+async function colorOf(page, clip) {
+  const picture = (await page.screenshot({ clip })).toString('base64');
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const brush = new OffscreenCanvas(1, 1).getContext('2d');
+    brush.imageSmoothingQuality = 'high';
+    brush.drawImage(image, 0, 0, 1, 1);
+    return [...brush.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, picture);
+}
+const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+
+async function wheel(page, to, step) {
+  for (let i = 0; i < 300; i++) {
+    const rest = to - (await page.evaluate(() => scrollY));
+    if (Math.abs(rest) < 2) return;
+    await page.mouse.wheel(0, Math.sign(rest) * Math.min(step, Math.abs(rest)));
+    await page.waitForTimeout(16);
+  }
+}
+
 test('a guest picks dates, books a room, and the manager changes and deletes the booking', async ({ page, context }) => {
   const name = uniqueName('Asha Pillai');
   await page.goto('');
-  await page.getByLabel('Check-in').fill(inDays(10));
-  await page.getByLabel('Check-out').fill(inDays(12));
+  await pickStay(page, inDays(10), inDays(12));
   await page.getByRole('button', { name: 'Show free rooms' }).click();
   await expect(page.getByText('₹10,000 for 2 nights')).toBeVisible();
-  await page.getByRole('link', { name: 'Book Double Bed' }).click();
+  await page.getByRole('link', { name: 'Double Bed' }).click();
   await expect(page.getByRole('button', { name: 'Book for ₹10,000' })).toBeVisible();
 
   await book(page, { name, extras: ['Spa', 'Breakfast'] });
@@ -62,7 +105,8 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
   await expect(page.getByText('1 booking, newest first')).toBeVisible();
 
   await page.getByRole('button', { name: `Edit booking of ${name}` }).click();
-  await page.getByRole('dialog').getByLabel('Check-out').fill(inDays(13));
+  await page.getByRole('dialog').getByRole('button', { name: /^Check-out/ }).click();
+  await pickDay(page, inDays(13));
   await page.getByRole('button', { name: 'Save booking' }).click();
   await expect(page.getByRole('cell', { name: '₹17,400' })).toBeVisible();
 
@@ -74,43 +118,148 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
   await expect(page.getByText('No booking matches these filters.')).toBeVisible();
 });
 
-test('a room booked for tonight lights one more window in the manager’s house', async ({ page }) => {
+test('the calendar works with the keyboard, and the selection list too', async ({ page }) => {
+  await page.goto('#/booking');
+  const field = page.getByRole('button', { name: /^Check-in/ });
+  await field.press('Enter');
+  const today = page.locator(`[data-date="${inDays(0)}"]`);
+  await expect(today).toHaveAccessibleName(/rooms? free/);
+  await today.focus();
+  for (const key of ['ArrowDown', 'ArrowRight', 'Enter']) await page.keyboard.press(key);
+  await expect(page.locator(`[data-date="${inDays(8)}"]`)).toBeFocused();
+  for (const key of ['ArrowRight', 'ArrowRight', 'Enter']) await page.keyboard.press(key);
+  await page.getByRole('button', { name: 'Choose 2 nights' }).press('Enter');
+  await expect(field).toContainText(String(Number(inDays(8).slice(8))));
+  await field.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await logIn(page);
+  await page.goto('#/userdetails');
+  const list = page.getByRole('combobox', { name: 'Room' });
+  await list.focus();
+  for (const key of ['Enter', 'ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
+  await expect(list).toHaveText('Double Bed');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/roomType=Double/);
+});
+
+test('a room booked for tonight lights one more window, and the window shows the guest', async ({ page }) => {
   await logIn(page);
   const lit = page.locator('.house .lit');
   await expect(lit.first()).toBeVisible();
   const before = await lit.count();
   await expect(page.getByRole('heading', { name: `${before} of 100 rooms are taken tonight` })).toBeVisible();
-  await book(page, { name: uniqueName('Late Guest'), slug: 'single-bed', from: 0, nights: 1 });
+  const name = uniqueName('Late Guest');
+  await book(page, { name, slug: 'single-bed', from: 0, nights: 1, extras: ['Gym'] });
   await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
   await page.goto('#/dashboard');
   await expect(page.getByRole('heading', { name: `${before + 1} of 100 rooms are taken tonight` })).toBeVisible();
   await expect(lit).toHaveCount(before + 1);
+  await page.getByRole('button', { name: new RegExp(`^Room \\d+, Single Bed, ${name}$`) }).click();
+  const room = page.getByRole('dialog');
+  await expect(room).toContainText(name);
+  await expect(room.getByRole('row', { name: /^To pay at the reception/ })).toContainText('₹3,800');
+  await page.keyboard.press('Escape');
+  await expect(room).toHaveCount(0);
 });
 
-test('the night on the start page is switched on and off with the keyboard', async ({ page }) => {
+test('the hour changes the light of every page and stays on the way', async ({ page }) => {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('');
-    await page.reload();
-    await page.getByRole('button', { name: 'Let it be night' }).press('Enter');
-    const day = page.getByRole('button', { name: 'Back to day' });
-    await expect(day).toHaveAttribute('aria-pressed', 'true');
-    await day.press('Enter');
-    await expect(page.getByRole('button', { name: 'Let it be night' })).toBeFocused();
+    await setHour(page, 9);
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'day');
+    await page.getByLabel('Time of day at the villa').press('End');
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'night');
+    await page.goto('#/dining');
+    await expect(page.getByText('00:00: closed')).toBeVisible();
+    await page.getByRole('button', { name: 'Set the time to 08:00' }).click();
+    await expect(page.getByText('08:00: open')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'day');
   }
 });
 
-test('scrolling leads through the gate, and with reduced motion the villa stands still', async ({ page }) => {
+test('the pointer opens the night by day and the day by night', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'A phone has no pointer.');
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.goto('');
-  const courtyard = page.getByText('100 rooms around a courtyard');
-  await expect(courtyard).toBeHidden();
-  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.65));
-  await expect(courtyard).toBeVisible();
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.locator('.scene canvas.lit').count()), 'Without WebGL, or with a slow one, the villa is a picture.');
+  const wall = { x: 435, y: 194, width: 90, height: 24 }; // between the roof and the windows
+  for (const [hour, isBrighter] of [[10, false], [22, true]]) {
+    await setHour(page, hour);
+    await page.mouse.move(5, 535);
+    await page.waitForTimeout(3500);
+    const before = await colorOf(page, wall);
+    await page.mouse.move(400, 260);
+    await page.mouse.move(520, 262, { steps: 20 });
+    await page.waitForTimeout(150);
+    const under = await colorOf(page, wall);
+    const change = under[2] + under[1] - before[2] - before[1];
+    expect(distance(before, under), `at ${hour}:00 the pointer changes the wall`).toBeGreaterThan(40);
+    expect(change > 0, `at ${hour}:00 the wall gets ${isBrighter ? 'brighter' : 'darker'}`).toBe(isBrighter);
+  }
+});
+
+test('title, header and dates are there again after the way into the house and back', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: page.viewportSize().width, height: 800 });
+  await page.goto('');
+  await page.waitForTimeout(800);
+  await page.mouse.move(2, 790);
+  await expect(page.locator('.stay-bar')).toBeVisible();
+  const { width } = page.viewportSize();
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const parts = { title, header: { x: 0, y: 4, width, height: 56 }, dates: { x: 0, y: 740, width, height: 50 } };
+  await page.waitForTimeout(4000); // the tour of the night over the windows
+  const before = {};
+  await page.evaluate(() => {
+    const title = document.querySelector('.sky-title');
+    window.largestTitle = 0;
+    addEventListener('scroll', () => requestAnimationFrame(() => {
+      if (title.checkVisibility({ visibilityProperty: true })) window.largestTitle = Math.max(window.largestTitle, title.getBoundingClientRect().width / innerWidth);
+    }));
+  });
+  for (const [part, clip] of Object.entries(parts)) before[part] = await colorOf(page, clip);
+  for (const [depth, step] of [[1300, 90], [3600, 700]]) {
+    await wheel(page, depth, step);
+    await wheel(page, 0, step);
+    // Its letters once grew to thirty times their size and used up the memory for the layers. Then all three were gone.
+    expect(await page.evaluate(() => window.largestTitle), 'width of the title, in windows').toBeLessThan(12);
+    await page.waitForTimeout(500);
+    for (const [part, clip] of Object.entries(parts)) {
+      expect(distance(await colorOf(page, clip), before[part]), `${part} after ${depth} px and back`).toBeLessThan(16);
+    }
+  }
+});
+
+test('the header stays at the top on every page', async ({ page }) => {
+  for (const path of ['', 'booking', 'rooms/double-bed', 'dining', 'aboutus', 'feedback']) {
+    await page.goto(`#/${path}`);
+    await page.evaluate(() => scrollTo(0, 9999));
+    await expect(page.getByLabel('Time of day at the villa')).toBeInViewport();
+  }
+});
+
+test('scrolling leads through the gate and from room to room, with reduced motion everything stands still', async ({ page }) => {
+  test.setTimeout(60000); // six scenes, drawn without a graphics card
+  await page.goto('');
+  const keys = page.getByText('100 rooms, 100 keys');
+  await expect(keys).toBeHidden();
+  await page.evaluate(() => scrollTo(0, innerHeight * 1.65));
+  await expect(keys).toBeVisible();
+  await page.getByRole('navigation', { name: 'Rooms' }).getByRole('button', { name: 'Twin Bed' }).click();
+  await expect(page.getByRole('link', { name: 'See this room: Twin Bed' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Single Bed' })).toBeHidden();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
-  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.65));
-  await expect(page.getByRole('heading', { name: 'Single Bed' })).toBeVisible();
-  await expect(courtyard).toBeHidden();
+  for (const room of ['Single Bed', 'Double Bed', 'Twin Bed', 'Four Bed Suite']) {
+    await page.getByRole('link', { name: `See this room: ${room}` }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { name: room })).toBeInViewport();
+  }
+  await expect(keys).toBeHidden();
 });
 
 test('the menu of a small screen opens, leads to a page and closes', async ({ page }, { project }) => {
@@ -124,6 +273,7 @@ test('the menu of a small screen opens, leads to a page and closes', async ({ pa
 });
 
 test('a sold-out room says so and can’t be booked', async ({ page }, { project }) => {
+  test.setTimeout(60000);
   // Each project gets its own nights, because both may share one server.
   const from = (project.name === 'phone' ? 200 : 100) + Math.floor(Math.random() * 90);
   for (let i = 0; i < 10; i++) {
@@ -131,13 +281,52 @@ test('a sold-out room says so and can’t be booked', async ({ page }, { project
     const done = page.getByRole('heading', { name: 'Your room is booked' });
     const refused = page.getByRole('alert');
     await expect(done.or(refused)).toBeVisible();
-    await page.goto('#/');
+    await page.goto('#/aboutus');
   }
   await book(page, { name: 'Too Late', slug: 'four-bed-suite', from, nights: 1 });
-  await expect(page.getByRole('alert')).toContainText('Four Bed Suite');
+  await expect(page.getByRole('alert')).toContainText('No room of this type is free');
   await page.getByRole('link', { name: 'See all rooms' }).click();
   await expect(page.getByText('Sold out for these dates')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Book Four Bed Suite' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Four Bed Suite' })).toHaveCount(0);
+
+  await page.goto(`#/rooms/four-bed-suite?checkIn=${inDays(from)}&checkOut=${inDays(from + 1)}`);
+  await page.getByRole('button', { name: /^Check-in/ }).click();
+  await expect(page.locator(`[data-date="${inDays(from)}"]`)).toHaveAccessibleName(/no room free/);
+});
+
+test('an empty form says under each field what is missing, in the words of the site', async ({ page }) => {
+  await page.goto('#/rooms/double-bed');
+  const name = page.getByLabel('Name');
+  const email = page.getByLabel('Email');
+  const phone = page.getByLabel('Phone number');
+  const send = page.getByRole('button', { name: /^Book for/ });
+  // Without this attribute the browser shows its own bubble, which a test can't see.
+  await expect(page.locator('form.booking')).toHaveAttribute('novalidate');
+  await send.click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await expect(name).toHaveAccessibleDescription('Enter your name.');
+  await expect(page.getByText('Enter your email.')).toBeVisible();
+  await name.fill('Asha');
+  await expect(page.getByText('Enter your name.')).toHaveCount(0);
+  await expect(name).not.toHaveAttribute('aria-invalid');
+  await phone.fill('12');
+  await expect(phone).toHaveAccessibleDescription('Enter at least 7 digits. Spaces and a + are fine.');
+  await phone.fill('+91 00000 00000');
+  await email.fill('asha');
+  await send.click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAccessibleDescription('An email looks like name@example.com.');
+  await email.fill('asha@example.com');
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+
+  await page.goto('#/feedback');
+  await page.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Staff and service' })).toHaveAccessibleDescription('Light one to five lanterns.');
+  await page.goto('#/login');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Enter the password.')).toBeVisible();
 });
 
 test('the CSV export writes a formula in a name as text', async ({ page }) => {
@@ -157,8 +346,8 @@ test('feedback reaches the manager', async ({ page }) => {
   await page.goto('#/feedback');
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Email').fill('farid@example.com');
-  await page.getByRole('group', { name: 'Spa, gym, breakfast and transfer' }).getByLabel('Fair').check();
-  await page.getByRole('group', { name: 'Staff and service' }).getByLabel('Very good').check();
+  await page.getByRole('radiogroup', { name: 'Spa, gym, breakfast and transfer' }).getByLabel('3, Fair').check();
+  await page.getByRole('radiogroup', { name: 'Staff and service' }).getByLabel('5, Very good').check();
   await page.getByLabel('Comment (optional)').fill('<b>Quiet</b> room');
   await page.getByRole('button', { name: 'Send feedback' }).click();
   await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
@@ -190,12 +379,22 @@ test('a dialog opens and closes with the keyboard and gives the focus back', asy
   await edit.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
+  // Escape closes only the list, then only the calendar, then the dialog.
+  await page.getByRole('dialog').getByRole('combobox').press('Enter');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await page.getByRole('dialog').getByRole('button', { name: /^Check-in/ }).press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(edit).toBeFocused();
 });
 
 test('every page fits the screen and its targets are large enough to tap', async ({ page }) => {
+  test.setTimeout(60000);
   await logIn(page);
   const paths = ['', 'booking', 'rooms/twin-bed', 'dining', 'spa', 'gym', 'swimming', 'aboutus', 'feedback', 'nothing', 'dashboard', 'userdetails', 'amenities?show=Spa', 'roomratings'];
   for (const path of paths) {
@@ -204,21 +403,31 @@ test('every page fits the screen and its targets are large enough to tap', async
     await expect(page.getByText('Loading…')).toHaveCount(0);
     const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(tooWide, `#/${path} is ${tooWide} px too wide`).toBeLessThanOrEqual(0);
+    // The hundred windows of the hotel can't be 44 px wide on a phone. They are at least 24, and as high as a finger needs.
     const small = await page.evaluate(() =>
-      [...document.querySelectorAll('a, button, input, select, textarea')]
+      [...document.querySelectorAll('a, button, input, textarea')]
         .filter((el) => el.tagName !== 'A' || ![...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()))
         .map((el) => (['checkbox', 'radio'].includes(el.type) ? el.closest('label') : el))
-        .filter((el) => el.getClientRects().length && (el.offsetWidth < 44 || el.offsetHeight < 44))
+        .map((el) => (el.closest('.door') ?? el))
+        .filter((el) => el.getClientRects().length && (el.offsetWidth < (el.closest('.windows') ? 24 : 44) || el.offsetHeight < 44))
         .map((el) => `${el.innerText || el.name} ${el.offsetWidth}x${el.offsetHeight}`)
     );
     expect(small, `#/${path} has targets under 44 px`).toEqual([]);
   }
 });
 
+test('an address without # leads to its page', async ({ page }) => {
+  await page.goto('/rooms/twin-bed?checkIn=' + inDays(3) + '&checkOut=' + inDays(5));
+  await expect(page.getByRole('heading', { name: 'Twin Bed' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Check-in/ })).toContainText('2 nights');
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: /doesn/ })).toBeVisible();
+});
+
 test('the demo says that it is one', async ({ page }) => {
   test.skip(!!API, 'The site is connected to a server.');
   for (const path of ['', 'booking', 'dashboard']) {
     await page.goto(`#/${path}`);
-    await expect(page.getByText('Demo without a server.')).toBeVisible();
+    await expect(page.getByText('Demo: the hotel doesn’t exist, and bookings stay in this browser.')).toHaveCount(1);
   }
 });

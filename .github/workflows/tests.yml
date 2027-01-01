@@ -1,0 +1,65 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  api:
+    name: API tests, in memory and with MySQL
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: only-for-this-run
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ponly-for-this-run"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Two guests can only race for the last room in a real database.
+      - run: mysql -h 127.0.0.1 -uroot -ponly-for-this-run < schema.sql
+      - run: npm test
+        env:
+          TEST_STORE: mysql
+          TEST_ALLOW_WIPE: 1
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: only-for-this-run
+          DB_DATABASE: hotel_la_villa
+
+  site:
+    name: Site tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps --only-shell chromium
+      # Also builds the site. Without VITE_API_URL it is the demo.
+      - run: npm run test:e2e

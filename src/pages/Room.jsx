@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Link, createSearchParams, useParams, useSearchParams } from 'react-router-dom';
+import { formatDate } from '../../backend/dates.js';
 import { AMENITIES, ROOM_RATES, buildQuote } from '../../backend/pricing.js';
 import { DEMO_MODE, request } from '../api.js';
+import { shift } from '../components/Calendar.jsx';
 import CopyButton from '../components/CopyButton.jsx';
-import Photo from '../components/Photo.jsx';
+import { EmailField, Field, Form, PhoneField } from '../components/Form.jsx';
 import StayForm from '../components/StayForm.jsx';
 import { ROOMS } from '../content.js';
 import { count, formatDay, formatMoney } from '../format.js';
 import { readStay } from '../stay.js';
 import { useTitle } from '../useTitle.js';
+import Scene from '../villa/Scene.jsx';
 import NotFound from './NotFound.jsx';
 
 function Confirmation({ booking, stay }) {
@@ -34,8 +37,8 @@ function Confirmation({ booking, stay }) {
       </dl>
       <p>
         {DEMO_MODE
-          ? 'This is a demo: the booking is saved in this browser, and no email is sent.'
-          : 'Write down the booking number. No email is sent.'}
+          ? 'This is a demo: the booking is saved in this browser. No email is sent and nothing is charged.'
+          : 'Write down the booking number. No email is sent, and you pay at the reception.'}
       </p>
       <Link to="/booking">Book another room</Link>
     </section>
@@ -51,7 +54,6 @@ function BookingForm({ room, stay, onBooked }) {
   const toggle = (id) => setAmenities((old) => (old.includes(id) ? old.filter((a) => a !== id) : [...old, id]));
 
   const book = async (event) => {
-    event.preventDefault();
     const { name, email, phone } = Object.fromEntries(new FormData(event.currentTarget));
     setError('');
     setSending(true);
@@ -67,8 +69,7 @@ function BookingForm({ room, stay, onBooked }) {
 
   if (problem) return <p className="error">{problem} Choose other dates above.</p>;
   return (
-    <form className="panel" onSubmit={book}>
-      <h2>Book this room</h2>
+    <Form className="booking" onSubmit={book}>
       <fieldset>
         <legend>Extras for the whole stay</legend>
         {AMENITIES.map((a) => (
@@ -79,26 +80,9 @@ function BookingForm({ room, stay, onBooked }) {
           </label>
         ))}
       </fieldset>
-      <label>
-        Name
-        <input name="name" required maxLength={120} autoComplete="name" />
-      </label>
-      <label>
-        Email
-        <input name="email" type="email" required maxLength={255} autoComplete="email" />
-      </label>
-      <label>
-        Phone number
-        <input
-          name="phone"
-          type="tel"
-          required
-          maxLength={32}
-          pattern="\+?[0-9\s\-]{7,}"
-          title="At least 7 digits"
-          autoComplete="tel"
-        />
-      </label>
+      <Field label="Name" name="name" maxLength={120} autoComplete="name" missing="Enter your name." />
+      <EmailField autoComplete="email" missing="Enter your email." />
+      <PhoneField autoComplete="tel" missing="Enter your phone number." />
       <p className="total">
         <strong>{formatMoney(quote.total)}</strong> for {count(quote.nights, 'night')}
         {amenities.length > 0 && ` and ${count(amenities.length, 'extra')}`}
@@ -111,7 +95,7 @@ function BookingForm({ room, stay, onBooked }) {
       <button className="button" disabled={sending}>
         {sending ? 'Booking…' : `Book for ${formatMoney(quote.total)}`}
       </button>
-    </form>
+    </Form>
   );
 }
 
@@ -120,45 +104,38 @@ export default function Room() {
   const room = ROOMS.find((r) => r.slug === slug);
   const [searchParams, setSearchParams] = useSearchParams();
   const [booking, setBooking] = useState(null);
-  const stay = readStay(searchParams);
+  const today = formatDate(new Date());
+  const stay = readStay(searchParams) ?? { checkIn: today, checkOut: shift(today, 1) };
   useTitle(room?.type);
 
   if (!room) return <NotFound />;
+  // The room stays in the window while the booking scrolls over it.
   return (
-    <div className="split">
-      <div className="split-photo">
-        <Photo photo={room.photo} />
+    <div className="room-page words-on-wall">
+      <div className="room-behind">
+        <Scene name={room.slug} alt={room.alt} eager />
+      </div>
+      <div className="on-scene">
         <h1 className="display">{room.type}</h1>
-      </div>
-      <div className="split-text">
         <p>
-          {room.summary} <strong>{formatMoney(ROOM_RATES[room.type])}</strong> a night.
+          <strong>{formatMoney(ROOM_RATES[room.type])}</strong> a night
         </p>
-        <ul>
-          {room.details.map((detail) => (
-            <li key={detail}>{detail}</li>
-          ))}
-        </ul>
-        {booking ? (
-          <Confirmation {...booking} />
-        ) : (
-          <>
-            <StayForm
-              key={searchParams.toString()}
-              {...stay}
-              submitLabel="Use these dates"
-              quiet={!!stay}
-              onSubmit={setSearchParams}
-            />
-            {stay ? (
-              <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
-            ) : (
-              <p>Choose your dates to see the price and book.</p>
-            )}
-          </>
-        )}
-        <Link to={`/booking${stay ? `?${createSearchParams(stay)}` : ''}`}>See all rooms</Link>
       </div>
+      {booking ? (
+        <Confirmation {...booking} />
+      ) : (
+        <div className="panel">
+          <p>{room.summary}</p>
+          <ul className="details">
+            {room.details.map((detail) => (
+              <li key={detail}>{detail}</li>
+            ))}
+          </ul>
+          <StayForm {...stay} roomType={room.type} onChange={(next) => setSearchParams(next, { replace: true })} />
+          <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
+          <Link to={`/booking?${createSearchParams(stay)}`}>See all rooms</Link>
+        </div>
+      )}
     </div>
   );
 }

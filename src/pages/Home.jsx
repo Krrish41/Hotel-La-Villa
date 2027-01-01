@@ -1,43 +1,32 @@
 import { useState } from 'react';
 import { Link, createSearchParams, useNavigate } from 'react-router-dom';
-import { AMENITIES, ROOM_CAPACITY, ROOM_RATES } from '../../backend/pricing.js';
+import { AMENITIES, ROOM_RATES } from '../../backend/pricing.js';
 import Photo from '../components/Photo.jsx';
 import StayForm from '../components/StayForm.jsx';
-import { AMENITY_PAGES, ROOMS } from '../content.js';
-import { count, formatMoney } from '../format.js';
+import { AMENITY_PAGES } from '../content.js';
+import { formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import Arrival from '../villa/Arrival.jsx';
+import RoomWalk from '../villa/RoomWalk.jsx';
+import { SceneStill } from '../villa/Scene.jsx';
 
 const LOWEST_RATE = Math.min(...Object.values(ROOM_RATES));
 
-function RoomScene({ room }) {
-  return (
-    <li className="room-scene">
-      <Photo photo={room.photo} loading="lazy" />
-      <div>
-        <h2 className="display">{room.type}</h2>
-        <p>{room.summary}</p>
-        <p>
-          <strong>{formatMoney(ROOM_RATES[room.type])}</strong> a night, {count(ROOM_CAPACITY[room.type], 'room')} of this kind
-        </p>
-        <Link className="button" to={`/rooms/${room.slug}`}>
-          See {room.type}
-        </Link>
-      </div>
-    </li>
-  );
-}
-
-// Large words, and behind them the photo of the one that is pointed at.
+// Large words, and behind them the picture of the one that is pointed at.
 function Extras() {
   const names = Object.keys(AMENITY_PAGES);
   const [shown, setShown] = useState('swimming');
   return (
     <section className="extras">
-      {names.map((name) => (
-        <Photo key={name} photo={AMENITY_PAGES[name].photo} loading="lazy" className={name === shown ? 'shown' : undefined} />
-      ))}
-      <div>
+      {names.map((name) => {
+        const { scene, photo } = AMENITY_PAGES[name];
+        return (
+          <div key={name} className={name === shown ? 'behind shown' : 'behind'}>
+            {scene ? <SceneStill {...scene} shot="wide" /> : <Photo photo={photo} loading="lazy" />}
+          </div>
+        );
+      })}
+      <div className="words">
         <h2>Also in the hotel</h2>
         <ul>
           {names.map((name) => {
@@ -67,16 +56,12 @@ export default function Home() {
       <Arrival>
         <div className="stay-bar">
           <p>
-            A hotel with 100 rooms, from <strong>{formatMoney(LOWEST_RATE)}</strong> a night. See which are free on your dates.
+            From <strong>{formatMoney(LOWEST_RATE)}</strong> a night. See which rooms are free on your dates.
           </p>
           <StayForm onSubmit={(stay) => navigate(`/booking?${createSearchParams(stay)}`)} />
         </div>
       </Arrival>
-      <ul className="room-scenes">
-        {ROOMS.map((room) => (
-          <RoomScene key={room.slug} room={room} />
-        ))}
-      </ul>
+      <RoomWalk />
       <Extras />
     </>
   );

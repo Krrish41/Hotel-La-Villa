@@ -22,3 +22,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.log
+
+# furniture and textures that render/assets.py downloads
+/render/assets
+__pycache__/

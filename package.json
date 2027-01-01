@@ -4,7 +4,7 @@
   "description": "Hotel booking site with a manager dashboard: React, Express and MySQL",
   "private": true,
   "type": "module",
-  "homepage": "https://krrish41.github.io/Hotel-La-Villa/",
+  "homepage": "https://hotel-la-villa.vercel.app",
   "license": "MIT",
   "engines": {
     "node": ">=22"

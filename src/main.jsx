@@ -7,7 +7,8 @@ import { HashRouter } from 'react-router-dom';
 import App from './App.jsx';
 import './styles.css';
 
-// GitHub Pages can't send /booking to index.html, so the route sits behind the #.
+// The pages sit behind the #. An address without it, such as /booking, leads to the same page.
+if (!['/', '/index.html'].includes(location.pathname)) history.replaceState(null, '', `/#${location.pathname}${location.search}`);
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>

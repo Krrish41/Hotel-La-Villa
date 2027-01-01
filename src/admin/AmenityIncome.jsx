@@ -52,17 +52,17 @@ export default function AmenityIncome() {
   const [searchParams, setSearchParams] = useSearchParams();
   const chosen = AMENITIES.find((a) => a.name === searchParams.get('show'));
   const result = useApi('/api/admin/amenities/stats');
-  useTitle('Amenities');
+  useTitle('Extras');
 
   return (
     <>
-      <h1>Amenities</h1>
+      <h1>Extras</h1>
       <Loaded result={result}>
         {({ total, breakdown }) => (
           <table>
             <thead>
               <tr>
-                <th scope="col">Amenity</th>
+                <th scope="col">Extra</th>
                 <th scope="col" className="number">Price per stay</th>
                 <th scope="col" className="number">Sold</th>
                 <th scope="col" className="number">Income</th>
@@ -93,7 +93,7 @@ export default function AmenityIncome() {
           </table>
         )}
       </Loaded>
-      {chosen ? <AmenityBookings key={chosen.name} name={chosen.name} /> : <p>Choose an amenity to see who booked it.</p>}
+      {chosen ? <AmenityBookings key={chosen.name} name={chosen.name} /> : <p>Choose an extra to see who booked it.</p>}
     </>
   );
 }

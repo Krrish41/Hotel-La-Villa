@@ -16,6 +16,15 @@ export const ROOM_CAPACITY = {
   'Four Bed Suite': 10,
 };
 
+export const FLOORS = 5;
+
+// Every kind of room has the same number of rooms on each floor: 101 to 110 are single beds, 111 to 114 double beds.
+export const ROOMS = Array.from({ length: FLOORS }, (_, floor) =>
+  Object.entries(ROOM_CAPACITY)
+    .flatMap(([type, rooms]) => Array(rooms / FLOORS).fill(type))
+    .map((type, i) => ({ number: (floor + 1) * 100 + i + 1, floor: floor + 1, type }))
+).flat();
+
 // INR per stay.
 export const AMENITIES = [
   { id: 1, name: 'Spa', price: 1500 },
@@ -70,3 +79,26 @@ export const freeRooms = (roomType, stays, checkIn, checkOut) =>
 
 export const isDifferentStay = (row, changes) =>
   ['room_type', 'check_in_date', 'check_out_date'].some((key) => changes[key] !== undefined && changes[key] !== row[key]);
+
+// Gives every stay a room number, in the order of arrival: the room that has been empty the longest.
+// Whoever arrives finds a free room this way, as long as no night has more stays than rooms.
+// Returns a Map from the id of the booking to the number.
+export function assignRooms(bookings) {
+  const numbers = new Map();
+  for (const type of Object.keys(ROOM_CAPACITY)) {
+    const rooms = ROOMS.filter((r) => r.type === type).map(({ number }) => ({ number, emptySince: '' }));
+    // 7 shares no factor with the room counts, so the first guests are spread over all floors.
+    const spread = rooms.map((_, i) => rooms[(i * 7) % rooms.length]);
+    const stays = bookings
+      .filter((b) => b.room_type === type)
+      .sort((a, b) => a.check_in_date.localeCompare(b.check_in_date) || a.id - b.id);
+    for (const stay of stays) {
+      const empty = spread.filter((r) => r.emptySince <= stay.check_in_date);
+      if (empty.length === 0) continue;
+      const room = empty.reduce((best, r) => (r.emptySince < best.emptySince ? r : best));
+      room.emptySince = stay.check_out_date;
+      numbers.set(stay.id, room.number);
+    }
+  }
+  return numbers;
+}

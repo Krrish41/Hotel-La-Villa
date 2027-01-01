@@ -3,20 +3,23 @@ import { useSearchParams } from 'react-router-dom';
 import { formatDate } from '../../backend/dates.js';
 import { AMENITIES, ROOM_RATES } from '../../backend/pricing.js';
 import { request, useApi } from '../api.js';
+import Choice from '../components/Choice.jsx';
+import DateField from '../components/DateField.jsx';
 import Dialog from '../components/Dialog.jsx';
+import { EmailField, Field, Form, PhoneField } from '../components/Form.jsx';
 import { downloadCsv } from '../csv.js';
 import { count, formatDay, formatMoney } from '../format.js';
 import { useTitle } from '../useTitle.js';
 import Loaded from './Loaded.jsx';
 import ShowMore, { PAGE_SIZE } from './ShowMore.jsx';
 
-const ROOM_TYPES = Object.keys(ROOM_RATES);
+const ROOM_TYPES = Object.keys(ROOM_RATES).map((type) => ({ value: type, label: type }));
 
 const amenityNames = (ids) => AMENITIES.filter((a) => ids.includes(a.id)).map((a) => a.name).join(', ');
 
 function exportBookings(bookings) {
   downloadCsv(`bookings-${formatDate(new Date())}.csv`, [
-    ['Number', 'Name', 'Email', 'Phone', 'Room', 'Check-in', 'Check-out', 'Amenities', 'Total in INR', 'Booked on'],
+    ['Number', 'Name', 'Email', 'Phone', 'Room', 'Check-in', 'Check-out', 'Extras', 'Total in INR', 'Booked on'],
     ...bookings.map((b) => [
       b.id, b.customer_name, b.customer_email, b.customer_phone, b.room_type, b.check_in_date, b.check_out_date,
       amenityNames(b.amenities), b.total_price, b.booking_date,
@@ -46,23 +49,9 @@ function Filters({ searchParams, onSearch }) {
         Phone number
         <input name="phone" defaultValue={value('phone')} />
       </label>
-      <label>
-        Room
-        <select name="roomType" defaultValue={value('roomType')}>
-          <option value="">All rooms</option>
-          {ROOM_TYPES.map((type) => (
-            <option key={type}>{type}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Check-in
-        <input name="checkIn" type="date" defaultValue={value('checkIn')} />
-      </label>
-      <label>
-        Check-out
-        <input name="checkOut" type="date" defaultValue={value('checkOut')} />
-      </label>
+      <Choice label="Room" name="roomType" options={[{ value: '', label: 'All rooms' }, ...ROOM_TYPES]} defaultValue={value('roomType')} />
+      <DateField label="Check-in" name="checkIn" defaultValue={value('checkIn')} />
+      <DateField label="Check-out" name="checkOut" defaultValue={value('checkOut')} />
       <button className="button">Search</button>
       {searchParams.size > 0 && (
         <button type="button" className="button quiet" onClick={() => onSearch([])}>
@@ -77,10 +66,9 @@ function EditDialog({ booking, onClose, onSaved }) {
   const [error, setError] = useState('');
 
   const save = async (event) => {
-    event.preventDefault();
     const form = new FormData(event.currentTarget);
     const amenities = form.getAll('amenities').map(Number);
-    const next = { ...Object.fromEntries(form), total_price: Number(form.get('total_price')), amenities };
+    const next = { ...Object.fromEntries(form), total_price: Number(form.get('total_price').replace(',', '.')), amenities };
     // Unchanged fields stay out, so that the server can work out the new price of a changed stay.
     const changes = Object.fromEntries(Object.entries(next).filter(([key, v]) => String(v) !== String(booking[key])));
     if (Object.keys(changes).length === 0) return onClose();
@@ -94,39 +82,17 @@ function EditDialog({ booking, onClose, onSaved }) {
 
   return (
     <Dialog title={`Edit booking ${booking.id}`} onClose={onClose}>
-      <form onSubmit={save}>
-        <label>
-          Name
-          <input name="customer_name" required maxLength={120} defaultValue={booking.customer_name} />
-        </label>
-        <label>
-          Email
-          <input name="customer_email" type="email" required defaultValue={booking.customer_email} />
-        </label>
-        <label>
-          Phone number
-          <input name="customer_phone" type="tel" required defaultValue={booking.customer_phone} />
-        </label>
-        <label>
-          Room
-          <select name="room_type" defaultValue={booking.room_type}>
-            {ROOM_TYPES.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </label>
+      <Form onSubmit={save}>
+        <Field label="Name" name="customer_name" maxLength={120} defaultValue={booking.customer_name} missing="Enter the name of the guest." />
+        <EmailField name="customer_email" defaultValue={booking.customer_email} missing="Enter the email of the guest." />
+        <PhoneField name="customer_phone" defaultValue={booking.customer_phone} missing="Enter the phone number of the guest." />
+        <Choice label="Room" name="room_type" options={ROOM_TYPES} defaultValue={booking.room_type} />
         <div className="pair">
-          <label>
-            Check-in
-            <input name="check_in_date" type="date" required defaultValue={booking.check_in_date} />
-          </label>
-          <label>
-            Check-out
-            <input name="check_out_date" type="date" required defaultValue={booking.check_out_date} />
-          </label>
+          <DateField label="Check-in" name="check_in_date" required defaultValue={booking.check_in_date} />
+          <DateField label="Check-out" name="check_out_date" required defaultValue={booking.check_out_date} />
         </div>
         <fieldset>
-          <legend>Amenities</legend>
+          <legend>Extras</legend>
           {AMENITIES.map((a) => (
             <label key={a.id} className="check">
               <input type="checkbox" name="amenities" value={a.id} defaultChecked={booking.amenities.includes(a.id)} />
@@ -134,11 +100,16 @@ function EditDialog({ booking, onClose, onSaved }) {
             </label>
           ))}
         </fieldset>
-        <label>
-          Total in INR
-          <input name="total_price" type="number" min="0" step="0.01" required defaultValue={booking.total_price} />
-        </label>
-        <p className="hint">If you change the stay and leave the total as it is, the total is worked out again.</p>
+        <Field
+          label="Total in INR"
+          name="total_price"
+          inputMode="decimal"
+          pattern="\d+([.,]\d{1,2})?"
+          defaultValue={booking.total_price}
+          missing="Enter the total."
+          wrong="Enter a number such as 12400 or 12400.50."
+        />
+        <p className="hint">If you change the stay or the extras and leave the total as it is, the total is worked out again.</p>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -150,7 +121,7 @@ function EditDialog({ booking, onClose, onSaved }) {
             Cancel
           </button>
         </div>
-      </form>
+      </Form>
     </Dialog>
   );
 }

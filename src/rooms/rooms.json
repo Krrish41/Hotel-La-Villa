@@ -1,0 +1,242 @@
+{
+  "breakfast-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1454,
+      0.4942
+    ],
+    "walls": {
+      "day": "#ad8774",
+      "evening": "#a3502f",
+      "night": "#7c3328"
+    }
+  },
+  "breakfast-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1522,
+      0.5861
+    ],
+    "walls": {
+      "day": "#af8c79",
+      "evening": "#af643e",
+      "night": "#653531"
+    }
+  },
+  "double-bed-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1414,
+      0.427
+    ],
+    "walls": {
+      "day": "#477bb4",
+      "evening": "#3f5572",
+      "night": "#283d58"
+    }
+  },
+  "double-bed-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1511,
+      0.2604
+    ],
+    "walls": {
+      "day": "#4a79ae",
+      "evening": "#4d5e71",
+      "night": "#415569"
+    }
+  },
+  "four-bed-suite-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      9.44907,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1417,
+      0.5395
+    ],
+    "walls": {
+      "day": "#b9745f",
+      "evening": "#a63d21",
+      "night": "#8a3826"
+    }
+  },
+  "four-bed-suite-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1511,
+      0.3485
+    ],
+    "walls": {
+      "day": "#aa614c",
+      "evening": "#a63c1e",
+      "night": "#9e4429"
+    }
+  },
+  "reception-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      19.47961,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1408,
+      0.4881
+    ],
+    "walls": {
+      "day": "#ad894f",
+      "evening": "#a6551d",
+      "night": "#8d4a19"
+    }
+  },
+  "reception-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1511,
+      0.2604
+    ],
+    "walls": {
+      "day": "#b08a58",
+      "evening": "#aa5a26",
+      "night": "#8b4a20"
+    }
+  },
+  "single-bed-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      6.42375,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1418,
+      0.427
+    ],
+    "walls": {
+      "day": "#b8944f",
+      "evening": "#aa581a",
+      "night": "#7f4618"
+    }
+  },
+  "single-bed-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1511,
+      0.2604
+    ],
+    "walls": {
+      "day": "#b7914f",
+      "evening": "#ae5f21",
+      "night": "#965822"
+    }
+  },
+  "twin-bed-tall": {
+    "width": 1080,
+    "height": 2160,
+    "scales": [
+      16.8,
+      11.21463,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1418,
+      0.427
+    ],
+    "walls": {
+      "day": "#7d926d",
+      "evening": "#755e2b",
+      "night": "#524a28"
+    }
+  },
+  "twin-bed-wide": {
+    "width": 2240,
+    "height": 1260,
+    "scales": [
+      16.8,
+      22.8,
+      11.4,
+      1.32,
+      6.0
+    ],
+    "near": [
+      0.1511,
+      0.2604
+    ],
+    "walls": {
+      "day": "#788a66",
+      "evening": "#866d35",
+      "night": "#786d41"
+    }
+  }
+}

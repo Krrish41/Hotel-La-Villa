@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Tests the demo. With VITE_API_URL it tests the site together with that server, which needs the demo login of
 // .env.example and has to allow the origin http://127.0.0.1:5333.
-const url = 'http://127.0.0.1:5333/Hotel-La-Villa/';
+const url = 'http://127.0.0.1:5333/';
 
 export default defineConfig({
   testDir: 'tests/e2e',
