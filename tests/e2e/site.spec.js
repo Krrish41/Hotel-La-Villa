@@ -50,8 +50,10 @@ async function book(page, { name, slug = 'double-bed', from = 10, nights = 2, ex
 
 async function logIn(page) {
   await page.goto('#/login');
-  await page.getByLabel('Email').fill(DEMO_ADMIN.email);
-  await page.getByLabel('Password').fill(DEMO_ADMIN.password);
+  if (API) {
+    await page.getByLabel('Email').fill(DEMO_ADMIN.email);
+    await page.getByLabel('Password').fill(DEMO_ADMIN.password);
+  } // the demo has filled in both
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: /^Today/ })).toBeVisible();
 }
@@ -451,6 +453,7 @@ test('an empty form says under each field what is missing, in the words of the s
   await page.getByRole('button', { name: 'Send feedback' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Staff and service' })).toHaveAccessibleDescription('Light one to five lanterns.');
   await page.goto('#/login');
+  await page.getByLabel('Password').fill('');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByText('Enter the password.')).toBeVisible();
 });

@@ -4,7 +4,7 @@ A booking site for a made-up hotel, with a dashboard for its manager. Guests pic
 
 **Try it:** https://hotel-la-villa.vercel.app
 
-The hosted version is a demo without a server. It runs the same booking rules in your browser and keeps everything there, so nobody else sees what you book. To open the manager pages, click **Manager** and log in with `demo.manager@example.com` and `demo-admin-123`.
+The hosted version is a demo without a server. It runs the same booking rules in your browser and keeps everything there, so nobody else sees what you book. To open the manager pages, click **Manager** and then **Log in**. The demo login is filled in already: `demo.manager@example.com` and `demo-admin-123`.
 
 ![Start page: a villa by day, with the night and lit windows where the pointer has been](docs/day-and-night.jpg)
 

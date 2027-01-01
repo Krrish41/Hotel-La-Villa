@@ -28,13 +28,20 @@ export default function Login() {
       <VillaView />
       <Form className="panel login" onSubmit={logIn}>
         <h1>Manager login</h1>
-        {DEMO_MODE && (
-          <p>
-            For the demo, log in with <code>{DEMO_ADMIN.email}</code> and the password <code>{DEMO_ADMIN.password}</code>.
-          </p>
-        )}
-        <EmailField autoComplete="username" missing="Enter the email of the manager." />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" missing="Enter the password." />
+        {DEMO_MODE && <p>The login of the demo is filled in already.</p>}
+        <EmailField
+          autoComplete="username"
+          defaultValue={DEMO_MODE ? DEMO_ADMIN.email : ''}
+          missing="Enter the email of the manager."
+        />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          defaultValue={DEMO_MODE ? DEMO_ADMIN.password : ''}
+          missing="Enter the password."
+        />
         {error && (
           <p className="error" role="alert">
             {error}
