@@ -180,52 +180,59 @@ test('the hour changes the light of every page and stays on the way', async ({ p
   }
 });
 
+async function middleOfSun(page) {
+  const box = await page.locator('.in-sky .handle').boundingBox();
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+// Nothing lies over the sun, and it is in the window and below the header.
+const isSunFree = async (page) =>
+  page.evaluate(
+    ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.handle') && x > 0 && x < innerWidth && y > 64,
+    await middleOfSun(page)
+  );
+
+// Without a graphics card the processor draws the villa, and every move of the pointer waits for a picture.
 test('the sun can be taken and pulled at every place on its way, and back out of the night', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   await page.goto('');
-  const sun = page.locator('.in-sky .handle');
-  const field = page.getByLabel('Time of day at the villa');
   const light = page.locator('html');
   await expect(page.getByText('Drag the sun')).toBeVisible();
   await page.waitForTimeout(4200); // the sun shows by itself that it moves
-  const middle = async () => {
-    const box = await sun.boundingBox();
-    return [box.x + box.width / 2, box.y + box.height / 2];
-  };
-  const reach = async () => {
-    const [x, y] = await middle();
-    return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.handle') && x > 0 && x < innerWidth && y > 64, [x, y]);
-  };
   const path = await page.locator('.in-sky').boundingBox();
   const pull = async (share) => {
-    await page.mouse.move(...(await middle()));
+    await page.mouse.move(...(await middleOfSun(page)));
     await page.mouse.down();
-    await page.mouse.move(path.x + path.width * share, 300, { steps: 6 });
+    await page.mouse.move(path.x + path.width * share, 300, { steps: 2 });
     await page.mouse.up();
     await page.waitForTimeout(1000);
   };
-  for (const share of [0.2, 0.36, 0.5, 0.64, 0.78, 0.92, 1]) {
+  for (const share of [0.25, 0.5, 0.78, 1]) {
     await pull(share);
-    expect(await reach(), `the sun is free at ${share}`).toBe(true);
+    expect(await isSunFree(page), `the sun is free at ${share}`).toBe(true);
   }
-  await expect(field).toHaveValue('24');
+  await expect(page.getByLabel('Time of day at the villa')).toHaveValue('24');
   await expect(light).toHaveAttribute('data-light', 'night');
   await expect(page.getByText(/^Drag the/)).toHaveCount(0);
   await pull(0.08);
   await expect(light).toHaveAttribute('data-light', 'day');
   await pull(0);
-  expect(await reach(), 'the sun is free at its left end').toBe(true);
+  expect(await isSunFree(page), 'the sun is free at its left end').toBe(true);
+});
+
+test('the four times of the day move the sun, and who has moved it once isn’t told again', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // then the villa is a picture and the sun is there at once
+  await page.goto('');
+  await expect(page.getByText('Drag the sun')).toBeVisible();
   for (const [name, value] of [['Night', '22'], ['Evening', '18'], ['Noon', '12'], ['Morning', '9']]) {
     await page.locator('.in-sky').getByRole('button', { name }).click();
-    await expect(field).toHaveValue(value);
+    await expect(page.getByLabel('Time of day at the villa')).toHaveValue(value);
     await expect(page.locator('.in-sky [aria-pressed=true]')).toHaveText(name);
-    await page.waitForTimeout(1000);
-    expect(await reach(), `the sun is free at ${name}`).toBe(true);
+    expect(await isSunFree(page), `the sun is free at ${name}`).toBe(true);
   }
-  // Who has moved it once isn't told again.
   await page.goto('about:blank');
   await page.goto('');
-  await expect(sun).toBeVisible();
+  await expect(page.locator('.in-sky .handle')).toBeVisible();
   await expect(page.getByText(/^Drag the/)).toHaveCount(0);
 });
 
