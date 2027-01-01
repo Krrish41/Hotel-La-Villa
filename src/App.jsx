@@ -14,6 +14,7 @@ import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Room from './pages/Room.jsx';
+import FindBooking from './pages/YourBooking.jsx';
 
 function Site() {
   const { pathname } = useLocation();
@@ -38,6 +39,9 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="booking" element={<Booking />} />
         <Route path="rooms/:slug" element={<Room />} />
+        {/* The same component, so that the room stays on the screen when the booking is made. */}
+        <Route path="your-booking/:id" element={<Room />} />
+        <Route path="your-booking" element={<FindBooking />} />
         <Route path="dining" element={<Amenity key="dining" name="dining" />} />
         <Route path="spa" element={<Amenity key="spa" name="spa" />} />
         <Route path="gym" element={<Amenity key="gym" name="gym" />} />

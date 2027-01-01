@@ -7,6 +7,7 @@ const PAGES = [
   ['/spa', 'Spa'],
   ['/gym', 'Gym'],
   ['/swimming', 'Pool'],
+  ['/your-booking', 'Your booking'],
   ['/feedback', 'Feedback'],
   ['/aboutus', 'About'],
   ['/dashboard', 'Manager'],

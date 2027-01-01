@@ -1,4 +1,5 @@
 // Draws the villa in the light of the hour. Along the path of the pointer it opens the other side: the night by day, the day by night.
+// When the pointer rests, it closes again.
 // Both pictures have the same frame, 1344 x 756 in the numbers below.
 const VERTEX = `#version 300 es
 in vec2 corner;
@@ -56,6 +57,7 @@ void main() {
 const TRAIL = { width: 256, height: 144 };
 const TOO_SLOW = 80; // milliseconds for one picture
 const TICK = 1000 / 60; // the speeds below are per tick, so they are the same on every screen
+const REST = 50; // ticks after the last move of the pointer until the brush is lifted
 const SHORTEST = 9.8; // milliseconds between two pictures
 
 function compile(gl, type, source) {
@@ -105,6 +107,7 @@ export function createNightLight(canvas, dayImage, nightImage) {
   let last = null; // where the brush was, null if it is lifted
   let next = null;
   let ink = 0; // ticks until the trail has faded away
+  let rest = 0; // ticks since the pointer moved
   let drawn = 0; // time of the last picture
 
   const stamp = (x, y) => {
@@ -119,6 +122,8 @@ export function createNightLight(canvas, dayImage, nightImage) {
   const paint = (ticks) => {
     brush.fillStyle = `rgba(0, 0, 0, ${1 - 0.955 ** ticks})`;
     brush.fillRect(0, 0, TRAIL.width, TRAIL.height);
+    rest += ticks;
+    if (rest > REST) next = last = null;
     if (next) {
       const from = last ?? next;
       const steps = Math.max(1, Math.ceil(Math.hypot(next[0] - from[0], next[1] - from[1]) / 9));
@@ -152,6 +157,7 @@ export function createNightLight(canvas, dayImage, nightImage) {
     point(x, y) {
       next = [x * TRAIL.width, y * TRAIL.height];
       ink = 130;
+      rest = 0;
     },
     lift() {
       next = last = null;

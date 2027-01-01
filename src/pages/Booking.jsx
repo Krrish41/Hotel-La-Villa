@@ -62,6 +62,9 @@ export default function Booking() {
           <Door key={room.slug} room={room} stay={stay} free={data?.free[room.type]} />
         ))}
       </ul>
+      <p className="have-booked">
+        Booked already? <Link to="/your-booking">See or cancel your booking</Link>
+      </p>
     </div>
   );
 }

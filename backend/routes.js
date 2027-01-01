@@ -118,6 +118,18 @@ function income(bookings) {
   return { total, rooms: total - amenities, amenities };
 }
 
+// Only the date of arrival decides whether a guest can still cancel.
+const guestView = (b, today) => ({
+  id: b.id,
+  roomType: b.room_type,
+  checkIn: b.check_in_date,
+  checkOut: b.check_out_date,
+  nights: nightsBetween(b.check_in_date, b.check_out_date),
+  amenities: b.amenities,
+  totalPrice: b.total_price,
+  canCancel: b.check_in_date >= today,
+});
+
 const guestAndRoom = ({ id, customer_name, room_type }) => ({ id, customer_name, room_type });
 
 // `clock` returns the current time as a Date. Tests pass a fixed one.
@@ -173,8 +185,35 @@ export function createRoutes({ store, clock = () => new Date() }) {
 
     const id = await store.insertBooking({ ...guest, ...quote, bookedAt: formatDateTime(clock()) });
     if (id === null) soldOut();
-    const { roomType, nights, total } = quote;
-    return { status: 201, body: { id, roomType, nights, totalPrice: total } };
+    const saved = {
+      id,
+      room_type: quote.roomType,
+      check_in_date: quote.checkIn,
+      check_out_date: quote.checkOut,
+      amenities: quote.amenities,
+      total_price: quote.total,
+    };
+    return { status: 201, body: guestView(saved, today()) };
+  }
+
+  // A guest needs the number and the email of the booking. Whatever is wrong, the answer is the same one, so that
+  // nobody finds out which numbers exist.
+  async function findOwnBooking({ id, email }) {
+    const number = /^\s*\d{1,12}\s*$/.test(id) ? Number(id) : 0;
+    const booking = await store.findBooking(number);
+    const isOwn = booking && typeof email === 'string' && booking.customer_email.toLowerCase() === email.trim().toLowerCase();
+    return isOwn ? booking : refuse('No booking has this number and this email.', 404);
+  }
+
+  async function yourBooking({ body }) {
+    return { status: 200, body: guestView(await findOwnBooking(body), today()) };
+  }
+
+  async function cancelBooking({ body }) {
+    const booking = await findOwnBooking(body);
+    if (!guestView(booking, today()).canCancel) refuse('This stay has already begun. Ask the reception.', 409);
+    await store.deleteBooking(booking.id);
+    return { status: 200, body: { message: 'Booking cancelled.' } };
   }
 
   async function createFeedback({ body }) {
@@ -339,6 +378,8 @@ export function createRoutes({ store, clock = () => new Date() }) {
     { method: 'GET', path: '/api/availability', handle: availability },
     { method: 'GET', path: '/api/calendar', handle: calendar },
     { method: 'POST', path: '/api/bookings', handle: createBooking },
+    { method: 'POST', path: '/api/your-booking', guessable: true, handle: yourBooking },
+    { method: 'POST', path: '/api/your-booking/cancel', guessable: true, handle: cancelBooking },
     { method: 'POST', path: '/api/feedback', handle: createFeedback },
     { method: 'GET', path: '/api/admin/bookings', admin: true, handle: listBookings },
     { method: 'PUT', path: '/api/admin/bookings/:id', admin: true, handle: updateBooking },

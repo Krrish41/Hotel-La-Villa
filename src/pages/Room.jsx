@@ -1,48 +1,19 @@
 import { useState } from 'react';
-import { Link, createSearchParams, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { formatDate } from '../../backend/dates.js';
 import { AMENITIES, ROOM_RATES, buildQuote } from '../../backend/pricing.js';
 import { DEMO_MODE, request } from '../api.js';
 import { shift } from '../components/Calendar.jsx';
-import CopyButton from '../components/CopyButton.jsx';
 import { EmailField, Field, Form, PhoneField } from '../components/Form.jsx';
 import StayForm from '../components/StayForm.jsx';
 import { ROOMS } from '../content.js';
-import { count, formatDay, formatMoney } from '../format.js';
+import { count, formatMoney } from '../format.js';
 import { readStay } from '../stay.js';
 import { useTitle } from '../useTitle.js';
 import Scene from '../villa/Scene.jsx';
 import Sun from '../villa/Sun.jsx';
 import NotFound from './NotFound.jsx';
-
-function Confirmation({ booking, stay }) {
-  return (
-    <section className="panel booked" role="status">
-      <h2>Your room is booked</h2>
-      <dl>
-        <dt>Booking number</dt>
-        <dd className="booking-number">
-          {booking.id}
-          <CopyButton text={String(booking.id)} name="booking number" />
-        </dd>
-        <dt>Room</dt>
-        <dd>{booking.roomType}</dd>
-        <dt>Stay</dt>
-        <dd>
-          {formatDay(stay.checkIn)} to {formatDay(stay.checkOut)}
-          <br />
-          {count(booking.nights, 'night')}
-        </dd>
-        <dt>Total</dt>
-        <dd>{formatMoney(booking.totalPrice)}</dd>
-      </dl>
-      <p>
-        {DEMO_MODE ? 'Write down the booking number. No email is sent.' : 'Write down the booking number. No email is sent, and you pay at the reception.'}
-      </p>
-      <Link to="/booking">Book another room</Link>
-    </section>
-  );
-}
+import FindBooking, { BookingCard, bookingPath } from './YourBooking.jsx';
 
 function BookingForm({ room, stay, onBooked }) {
   const [amenities, setAmenities] = useState([]);
@@ -59,6 +30,7 @@ function BookingForm({ room, stay, onBooked }) {
     try {
       onBooked(
         await request('/api/bookings', { method: 'POST', body: { name, email, phone, roomType: room.type, ...stay, amenities } }),
+        email,
       );
     } catch (e) {
       setError(e.message);
@@ -101,15 +73,18 @@ function BookingForm({ room, stay, onBooked }) {
   );
 }
 
+// A room with the form that books it, or with a booking that was made.
 export default function Room() {
-  const { slug } = useParams();
-  const room = ROOMS.find((r) => r.slug === slug);
+  const { slug, id } = useParams();
+  const { state: saved } = useLocation();
+  const navigate = useNavigate();
+  const room = ROOMS.find((r) => (id ? r.type === saved?.booking?.roomType : r.slug === slug));
   const [searchParams, setSearchParams] = useSearchParams();
-  const [booking, setBooking] = useState(null);
   const today = formatDate(new Date());
   const stay = readStay(searchParams) ?? { checkIn: today, checkOut: shift(today, 1) };
-  useTitle(room?.type);
+  useTitle(id ? 'Your booking' : room?.type);
 
+  if (id && !room) return <FindBooking key={id} id={id} />;
   if (!room) return <NotFound />;
   // The room stays in the window while the booking scrolls over it.
   return (
@@ -124,8 +99,8 @@ export default function Room() {
           <strong>{formatMoney(ROOM_RATES[room.type])}</strong> a night
         </p>
       </div>
-      {booking ? (
-        <Confirmation {...booking} />
+      {id ? (
+        <BookingCard key={id} saved={saved} />
       ) : (
         <div className="panel">
           <p>{room.summary}</p>
@@ -135,7 +110,7 @@ export default function Room() {
             ))}
           </ul>
           <StayForm {...stay} roomType={room.type} onChange={(next) => setSearchParams(next, { replace: true })} />
-          <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
+          <BookingForm room={room} stay={stay} onBooked={(booking, email) => navigate(bookingPath(booking.id), { replace: true, state: { booking, email, isNew: true } })} />
         </div>
       )}
     </div>

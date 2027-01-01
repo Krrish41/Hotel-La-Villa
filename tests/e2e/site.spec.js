@@ -96,9 +96,13 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
   await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
   await expect(page.getByText('₹12,400')).toBeVisible();
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('button', { name: /^Copy: booking number/ }).click();
-  await expect(page.getByRole('button', { name: /^Copied/ })).toBeVisible();
+  await expect(page.getByText('Spa ₹1,500')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy number' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^\d+$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+  await expect(page.getByText('₹12,400')).toBeVisible();
 
   await logIn(page);
   await page.getByRole('link', { name: 'Bookings' }).click();
@@ -117,6 +121,43 @@ test('a guest picks dates, books a room, and the manager changes and deletes the
 
   await page.getByRole('button', { name: `Delete booking of ${name}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete booking' }).click();
+  await expect(page.getByText('No booking matches these filters.')).toBeVisible();
+});
+
+test('a guest finds a booking with its number and email, and cancels it', async ({ page }) => {
+  const name = uniqueName('Changed Mind');
+  await page.goto('#/rooms/twin-bed');
+  const room = await page.locator('.room-view').elementHandle();
+  await book(page, { name, slug: 'twin-bed', from: 30, extras: ['Gym'] });
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+  expect(await room.evaluate((el) => el.isConnected), 'the room stays on the screen').toBe(true);
+  const number = await page.locator('.booking-number').innerText();
+
+  await page.goto('#/booking');
+  await page.getByRole('link', { name: 'See or cancel your booking' }).click();
+  await page.getByLabel('Booking number').fill(number);
+  await page.getByLabel('Email').fill('someone@example.com');
+  await page.getByRole('button', { name: 'Show booking' }).click();
+  await expect(page.getByRole('alert')).toHaveText('No booking has this number and this email.');
+  await page.getByLabel('Email').fill('guest@example.com');
+  await page.getByRole('button', { name: 'Show booking' }).click();
+  await expect(page.getByRole('heading', { name: 'Your booking', exact: true })).toBeVisible();
+  await expect(page.getByText('Gym ₹800')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await page.getByRole('button', { name: 'Keep booking' }).click();
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click();
+  await expect(page.getByRole('heading', { name: 'Your booking is cancelled' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your booking is cancelled' })).toBeVisible();
+
+  // The address alone opens nothing.
+  await page.goto('about:blank');
+  await page.goto(`#/your-booking/${number}`);
+  await expect(page.getByLabel('Booking number')).toHaveValue(number);
+  await logIn(page);
+  await page.goto(`#/userdetails?name=${encodeURIComponent(name)}`);
   await expect(page.getByText('No booking matches these filters.')).toBeVisible();
 });
 
@@ -280,6 +321,8 @@ test('the pointer opens the night by day and the day by night', async ({ page },
     const change = under[2] + under[1] - before[2] - before[1];
     expect(distance(before, under), `at ${hour}:00 the pointer changes the wall`).toBeGreaterThan(40);
     expect(change > 0, `at ${hour}:00 the wall gets ${isBrighter ? 'brighter' : 'darker'}`).toBe(isBrighter);
+    await page.waitForTimeout(4500);
+    expect(distance(before, await colorOf(page, wall)), `at ${hour}:00 the wall is as before when the pointer rests`).toBeLessThan(12);
   }
 });
 
@@ -558,7 +601,7 @@ test('a dialog opens and closes with the keyboard and gives the focus back', asy
 test('every page fits the screen and its targets are large enough to tap', async ({ page }) => {
   test.setTimeout(60000);
   await logIn(page);
-  const paths = ['', 'booking', 'rooms/twin-bed', 'dining', 'spa', 'gym', 'swimming', 'aboutus', 'feedback', 'nothing', 'dashboard', 'userdetails', 'amenities?show=Spa', 'roomratings'];
+  const paths = ['', 'booking', 'rooms/twin-bed', 'dining', 'spa', 'gym', 'swimming', 'aboutus', 'feedback', 'your-booking', 'nothing', 'dashboard', 'userdetails', 'amenities?show=Spa', 'roomratings'];
   for (const path of paths) {
     await page.goto(`#/${path}`);
     await expect(page.locator('h1')).toHaveCount(1);
@@ -670,7 +713,7 @@ test('a stay is one shape in the calendar, round at its two ends', async ({ page
 test('the demo says that it is one where somebody books and on the About page, and nowhere else', async ({ page }) => {
   test.skip(!!API, 'The site is connected to a server.');
   const note = page.getByText(/doesn’t exist|made-up hotel/);
-  for (const path of ['', 'booking', 'dining', 'feedback']) {
+  for (const path of ['', 'booking', 'your-booking', 'dining', 'feedback']) {
     await page.goto(`#/${path}`);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(note, `#/${path}`).toHaveCount(0);

@@ -92,6 +92,14 @@ export function createMysqlStore(pool) {
       return rows;
     },
 
+    async findBooking(id) {
+      const [[row]] = await pool.execute(
+        `SELECT id, customer_email, room_type, check_in_date, check_out_date, total_price, amenities FROM bookings WHERE id = ?`,
+        [id]
+      );
+      return row ?? null;
+    },
+
     // `revise` gets the saved booking and returns the columns to change. Returns 'saved', 'missing' or 'sold out'.
     async updateBooking(id, revise) {
       return transaction(async (db) => {

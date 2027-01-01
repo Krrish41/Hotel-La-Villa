@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-export default function CopyButton({ text, name }) {
-  const [label, setLabel] = useState('Copy');
+export default function CopyButton({ text, label: first }) {
+  const [label, setLabel] = useState(first);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -11,8 +11,8 @@ export default function CopyButton({ text, name }) {
     }
   };
   return (
-    <button type="button" className="link" onClick={copy} aria-label={`${label}: ${name} ${text}`}>
-      {label}
+    <button type="button" className="button quiet" onClick={copy}>
+      <span aria-live="polite">{label}</span>
     </button>
   );
 }

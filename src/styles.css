@@ -1562,7 +1562,7 @@ input[aria-invalid] {
   color: inherit;
   background: none;
   border: 0;
-  border-radius: 28px;
+  border-radius: 16px;
   cursor: pointer;
 }
 
@@ -1571,7 +1571,7 @@ input[aria-invalid] {
 }
 
 .month button span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1612,14 +1612,14 @@ input[aria-invalid] {
 
 .month .start button,
 .month .start button:hover {
-  border-top-left-radius: 28px;
-  border-bottom-left-radius: 28px;
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
 }
 
 .month .end button,
 .month .end button:hover {
-  border-top-right-radius: 28px;
-  border-bottom-right-radius: 28px;
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
 }
 
 .date-dialog .month button {
@@ -1776,6 +1776,12 @@ td > .link {
   filter: grayscale(0.85) brightness(0.7);
 }
 
+.have-booked {
+  max-width: none;
+  margin: 0;
+  text-align: center;
+}
+
 /* One place fills the window, the text lies on it. */
 
 .full-scene {
@@ -1911,13 +1917,22 @@ td > .link {
   background: var(--good);
 }
 
-.booked h2 {
+:is(.booked, .cancelled) h2 {
   font-size: var(--size-row);
 }
 
-.booked a,
-.booked .link {
+.booked > .actions .button {
+  flex: 1 1 auto;
   color: inherit;
+  border-color: rgb(255 255 255 / 70%);
+}
+
+.booked > .actions .button:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.booked dd span {
+  display: block;
 }
 
 .booked :focus-visible {
@@ -1928,6 +1943,7 @@ td > .link {
 dialog dl {
   display: grid;
   grid-template-columns: auto 1fr;
+  align-items: baseline;
   gap: 8px 20px;
 }
 
@@ -1939,16 +1955,7 @@ dialog dd {
 }
 
 .panel .booking-number {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: -9px 0;
   font-size: var(--size-heading);
-}
-
-.booking-number .link {
-  font-size: var(--size-body);
-  font-weight: 400;
 }
 
 /* The guest book: two pages and a fold */

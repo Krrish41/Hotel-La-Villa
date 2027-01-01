@@ -47,7 +47,7 @@ export async function request(path, { method = 'GET', body } = {}) {
   }
   if (isAdminPath && (response.status === 401 || response.status === 403)) logOut();
   const answer = await response.json();
-  if (!response.ok) throw new Error(answer.message);
+  if (!response.ok) throw Object.assign(new Error(answer.message), { status: response.status });
   return answer;
 }
 

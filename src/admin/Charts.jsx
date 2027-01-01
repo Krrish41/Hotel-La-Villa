@@ -3,9 +3,10 @@ import { useId, useState } from 'react';
 const ROUND_STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 
 // Columns for one or two series. Pointing at a day, or the arrow keys, show its numbers above the picture.
-// The same numbers stand in a table for everybody who can't see the picture.
-export default function Columns({ title, rows, series, format = String, note }) {
-  const [active, setActive] = useState(0);
+// The same numbers stand in a table for everybody who can't see the picture. `isPast` is for rows that end with today: then
+// the last column is the one shown first.
+export default function Columns({ title, rows, series, format = String, note, isPast }) {
+  const [active, setActive] = useState(isPast ? rows.length - 1 : 0);
   const id = useId();
   const highest = Math.max(1, ...rows.flatMap((row) => series.map((s) => row[s.key])));
   const power = 10 ** Math.max(0, Math.floor(Math.log10(highest)) - 1);

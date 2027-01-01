@@ -196,6 +196,77 @@ describe('free rooms', () => {
   });
 });
 
+describe('the booking of a guest', () => {
+  const look = (body, to) => call('POST', '/api/your-booking', { body, to });
+  const cancel = (body, to) => call('POST', '/api/your-booking/cancel', { body, to });
+
+  it('is shown for its number and email, without name and phone', async () => {
+    const { id } = (await book({ amenities: [1, 3] })).body;
+    const res = await look({ id: ` ${id} `, email: ' ZOE@example.com ' });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+      id,
+      roomType: 'Double Bed',
+      checkIn: '2027-03-20',
+      checkOut: '2027-03-23',
+      nights: 3,
+      amenities: [1, 3],
+      totalPrice: 17400,
+      canCancel: true,
+    });
+  });
+
+  it('gets the same answer for a wrong number, a wrong email and nonsense', async () => {
+    const { id } = (await book()).body;
+    const wrong = [
+      { id: id + 1, email: 'zoe@example.com' },
+      { id, email: 'someone@example.com' },
+      { id },
+      { email: 'zoe@example.com' },
+      { id: [id], email: { a: 1 } },
+      { id: `${id} OR 1=1`, email: 'zoe@example.com' },
+    ];
+    const answers = [];
+    for (const body of wrong) answers.push(await look(body));
+    for (const body of wrong.slice(0, 2)) answers.push(await cancel(body));
+
+    assert.deepEqual([...new Set(answers.map((a) => `${a.status} ${JSON.stringify(a.body)}`))], [
+      '404 {"message":"No booking has this number and this email."}',
+    ]);
+    assert.equal((await bookings()).length, 1);
+  });
+
+  it('can be cancelled once, and the room is free again', async () => {
+    const [{ body: first }] = await fillSuites(10);
+    assert.equal((await book({ roomType: 'Four Bed Suite' })).status, 409);
+
+    const own = { id: first.id, email: 'zoe@example.com' };
+    assert.equal((await cancel(own)).status, 200);
+    assert.equal((await cancel(own)).status, 404);
+    assert.equal((await look(own)).status, 404);
+    assert.equal((await book({ roomType: 'Four Bed Suite' })).status, 201);
+  });
+
+  it('can be cancelled on the day of arrival, but not later', async () => {
+    const today = (await book({ checkIn: '2027-03-10', checkOut: '2027-03-12' })).body;
+    const begun = (await book({ checkIn: '2027-03-09', checkOut: '2027-03-12' })).body;
+
+    assert.deepEqual([today.canCancel, begun.canCancel], [true, false]);
+    assert.equal((await cancel({ id: today.id, email: 'zoe@example.com' })).status, 200);
+    assert.equal((await cancel({ id: begun.id, email: 'zoe@example.com' })).status, 409);
+  });
+
+  it('is locked after 10 failed tries, also for the right email', async () => {
+    const own = { id: (await book()).body.id, email: 'zoe@example.com' };
+    for (let i = 0; i < 12; i++) assert.equal((await look(own)).status, 200);
+    for (let i = 0; i < 10; i++) await (i % 2 ? cancel : look)({ ...own, email: `guess${i}@example.com` });
+
+    assert.equal((await look(own)).status, 429);
+    assert.equal((await cancel(own)).status, 429);
+  });
+});
+
 describe('login', () => {
   const login = (body, to) => call('POST', '/api/admin-login', { body, to });
 

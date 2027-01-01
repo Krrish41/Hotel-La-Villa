@@ -113,8 +113,8 @@ export default function About() {
         <div>
           <h2>The hotel is invented</h2>
           <p>
-            La Villa is a made-up hotel for a student project: a booking site with a dashboard for the manager. Rooms, prices, hours
-            and guests are sample data.
+            La Villa is a made-up hotel, a student project by <a href="https://krrish41.github.io/">Krrish Ranjan</a>: a booking site
+            with a dashboard for the manager. Rooms, prices, hours and guests are sample data.
           </p>
           <p>
             {DEMO_MODE

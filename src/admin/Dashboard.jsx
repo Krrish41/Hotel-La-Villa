@@ -93,6 +93,7 @@ export default function Dashboard() {
               />
               <Columns
                 title="Income of the last 7 days"
+                isPast
                 rows={byDay(days)}
                 series={INCOME}
                 format={formatMoney}
@@ -100,6 +101,7 @@ export default function Dashboard() {
               />
               <Columns
                 title="Income by month"
+                isPast
                 rows={months.map((m) => ({ ...m, key: m.month, label: formatMonth(m.month), short: formatMonth(m.month).slice(0, 3) }))}
                 series={INCOME}
                 format={formatMoney}

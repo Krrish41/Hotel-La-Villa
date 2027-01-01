@@ -9,6 +9,8 @@ import Dialog from './Dialog.jsx';
 const wide = matchMedia('(min-width: 760px)');
 const useIsWide = () => useSyncExternalStore((tell) => (wide.addEventListener('change', tell), () => wide.removeEventListener('change', tell)), () => wide.matches);
 
+const FEW = 5; // from here on the calendar says how many rooms are left
+
 // What a night costs and how many rooms are left: of one kind, or the cheapest of all kinds that are free.
 function offer(free, roomType) {
   if (!free) return null;
@@ -46,8 +48,8 @@ function StayDialog({ stay, roomType, onClose, onDone }) {
       disabled,
       chosen: date === checkIn || date === checkOut,
       className: [date === checkIn && 'start', date === (end ?? checkIn) && 'end', isIn && 'in', isSoldOut(date) && 'sold-out'].filter(Boolean).join(' ') || undefined,
-      note: isPast || !night ? undefined : night.price ? formatMoney(night.price) : 'Full',
-      second: isPast || !night?.rooms ? undefined : `${night.rooms} free`,
+      note: isPast || !night ? undefined : night.price ? night.price.toLocaleString('en-IN') : 'Full',
+      second: !isPast && night?.rooms > 0 && night.rooms <= FEW ? `${night.rooms} left` : undefined,
       label: isPast
         ? 'in the past'
         : [
@@ -90,7 +92,7 @@ function StayDialog({ stay, roomType, onClose, onDone }) {
         <button type="button" className="button quiet" onClick={onClose}>
           Close
         </button>
-        <p>{roomType ? 'Price of one room of this type per night.' : 'Lowest price per night of the rooms that are still free.'}</p>
+        <p>{roomType ? 'Price of a night in ₹, for one room of this type.' : 'Lowest price of a night in ₹, of the rooms that are still free.'}</p>
       </div>
     </Dialog>
   );

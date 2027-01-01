@@ -33,14 +33,18 @@ export function createApp({ store, config, clock, logger = console }) {
     next();
   };
 
-  const limitFailedLogins = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    skipSuccessfulRequests: true,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many failed logins. Try again in 15 minutes.' },
-  });
+  // After ten failed tries nobody can go on guessing for a quarter of an hour.
+  const limitFailures = (message) =>
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 10,
+      skipSuccessfulRequests: true,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: { success: false, message },
+    });
+  const limitFailedLogins = limitFailures('Too many failed logins. Try again in 15 minutes.');
+  const limitFailedSearches = limitFailures('Too many failed tries. Try again in 15 minutes.');
 
   app.post('/api/admin-login', limitFailedLogins, (req, res) => {
     const { email, password } = req.body ?? {};
@@ -56,8 +60,8 @@ export function createApp({ store, config, clock, logger = console }) {
     res.json({ success: true, token });
   });
 
-  for (const { method, path, admin, handle } of createRoutes({ store, clock })) {
-    const guards = admin ? [verifyToken, requireAdmin] : [];
+  for (const { method, path, admin, guessable, handle } of createRoutes({ store, clock })) {
+    const guards = [...(admin ? [verifyToken, requireAdmin] : []), ...(guessable ? [limitFailedSearches] : [])];
     app[method.toLowerCase()](path, guards, async (req, res) => {
       const { status, body } = await handle({ params: req.params, query: req.query, body: req.body ?? {} });
       res.status(status).json(body);

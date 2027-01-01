@@ -13,6 +13,17 @@ const GATE = { left: 0.4699, right: 0.5301, top: 0.6839, bottom: 0.8386 };
 const CENTER = { x: 0.5, y: 0.775 };
 const DEEPEST = 30; // how far the picture is enlarged when the gate fills the screen
 
+const CONTROLS = '.sun, .stay-bar, a, button, input, label';
+const canPoint = () => matchMedia('(hover: hover)').matches;
+
+// On the way of the sun, or close to it
+function isOnPath({ clientX, clientY }, path) {
+  const { left, width, bottom, height } = path.getBoundingClientRect();
+  const x = ((clientX - left) / width) * 2 - 1;
+  const reach = path.querySelector('.handle').offsetWidth / 2 + 12;
+  return Math.abs(x) < 1 + (2 * reach) / width && Math.abs(bottom - height * Math.sqrt(Math.max(0, 1 - x * x)) - clientY) < reach;
+}
+
 const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x) => Math.min(1, Math.max(0, x));
 
@@ -99,10 +110,14 @@ export default function Arrival({ children }) {
       const box = villa.getBoundingClientRect();
       return [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
     };
+    const path = villa.querySelector('.in-sky');
+    // Opens the other time of day under the pointer, but not where it takes hold of something, and not under a finger.
     const follow = (e) => {
+      if (e.pointerType === 'touch') return;
       hasPointer = true;
       clearInterval(tour);
-      night.point(...place(e));
+      if (e.target.closest(CONTROLS) || isOnPath(e, path)) night.lift();
+      else night.point(...place(e));
     };
     // Shows once what the pointer can do: the night passes over the windows.
     const showAround = () => {
@@ -145,7 +160,7 @@ export default function Arrival({ children }) {
       area.addEventListener('pointerdown', follow, { passive: true });
       area.addEventListener('pointerleave', night.lift);
       area.addEventListener('pointercancel', night.lift);
-      const wait = setTimeout(showAround, 900);
+      const wait = canPoint() && setTimeout(showAround, 900);
       setIsLit(true);
       cleanUp.push(() => {
         stopHour();

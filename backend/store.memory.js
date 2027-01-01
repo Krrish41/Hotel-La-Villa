@@ -76,6 +76,10 @@ export function createMemoryStore({ kind = 'memory', read, write } = {}) {
         .map(withoutMark);
     },
 
+    async findBooking(id) {
+      return load().bookings.find((b) => b.id === id) ?? null;
+    },
+
     async updateBooking(id, revise) {
       const data = load();
       const row = data.bookings.find((b) => b.id === id);
