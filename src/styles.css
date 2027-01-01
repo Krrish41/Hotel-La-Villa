@@ -1439,16 +1439,16 @@ td > .link {
   transition: clip-path 0.7s var(--settle);
 }
 
-/* The upright pictures are twice as high as wide, and their upper quarter shows the ceiling. Only the part below may be seen. */
+/* The upright pictures are twice as high as wide, and their upper quarter shows the ceiling. Only the part below may be seen.
+   Centred without `translate`, because the build drops it from a rule that also has a `transform`. */
 .arch img {
   --wide: max(100cqw, 72cqh);
   position: absolute;
   top: calc(var(--wide) * -0.54);
-  left: 50%;
+  left: calc((100cqw - var(--wide)) / 2);
   width: var(--wide);
   max-width: none;
   height: auto;
-  translate: -50%;
   transform: scale(1.08);
   transform-origin: 50% 30%;
   transition:

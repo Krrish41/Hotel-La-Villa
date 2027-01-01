@@ -464,6 +464,24 @@ test('every page fits the screen and its targets are large enough to tap', async
   }
 });
 
+// The build rewrites the styles, so a picture can sit right while developing and beside its frame on the site.
+test('every picture of a room or a place fills its frame', async ({ page }) => {
+  for (const [path, frame, count] of [['booking', '.arch', 4], ['', '.place-picture', 4]]) {
+    await page.goto(`#/${path}`);
+    const frames = page.locator(frame);
+    await expect(frames).toHaveCount(count);
+    const gaps = await frames.evaluateAll((all) => all.flatMap((one) => {
+      const outer = one.getBoundingClientRect();
+      return [...one.querySelectorAll('img')].map((img) => {
+        const inner = img.getBoundingClientRect();
+        return Math.round(Math.max(inner.left - outer.left, outer.right - inner.right, 0));
+      });
+    }));
+    expect(gaps.length).toBeGreaterThanOrEqual(count);
+    expect(Math.max(...gaps), `empty pixels beside a picture in ${frame}`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('an address without # leads to its page', async ({ page }) => {
   await page.goto('/rooms/twin-bed?checkIn=' + inDays(3) + '&checkOut=' + inDays(5));
   await expect(page.getByRole('heading', { name: 'Twin Bed' })).toBeVisible();
