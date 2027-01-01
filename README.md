@@ -104,4 +104,4 @@ The API tests use memory instead of MySQL. The comment at the top of [api.test.j
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://hotel-la-villa.vercel.app/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist: the picture by day comes from Google’s image generator, the one by night was calculated from it. Most of the furniture and all fabrics, woods and tiles in the rendered rooms come from [Poly Haven](https://polyhaven.com) under CC0. The fonts Rozha One and Hind are under the SIL Open Font License.
+The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://hotel-la-villa.vercel.app/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist, and its picture by night was calculated from the one by day. Most of the furniture and all fabrics, woods and tiles in the rendered rooms come from [Poly Haven](https://polyhaven.com) under CC0. The fonts Rozha One and Hind are under the SIL Open Font License.

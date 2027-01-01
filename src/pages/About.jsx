@@ -20,8 +20,8 @@ export default function About() {
 
       <h2>Picture credits</h2>
       <p>
-        The villa on the start page doesn’t exist. The picture by day was made with Google’s image generator. The one by night was
-        calculated from it, with lights, stars and reflections added.
+        The villa on the start page doesn’t exist. Its picture by night was calculated from the one by day, with lights, stars and
+        reflections added.
       </p>
       <p>
         The rooms, the breakfast table and the reception don’t exist either. They are built and rendered in Blender, each light
