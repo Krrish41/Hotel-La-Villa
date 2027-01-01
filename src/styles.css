@@ -1053,25 +1053,6 @@ input[aria-invalid] {
   background: var(--night);
 }
 
-.places::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: 320px;
-  background: linear-gradient(rgb(7 13 34 / 66%), rgb(7 13 34 / 50%) 40%, transparent);
-  pointer-events: none;
-}
-
-.places h2 {
-  position: absolute;
-  z-index: 1;
-  top: calc(var(--bar) + 24px);
-  left: var(--edge-of-scene);
-  font-size: var(--size-row);
-  pointer-events: none;
-}
-
 .places ul {
   display: flex;
   max-width: none;

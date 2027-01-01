@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { Link, createSearchParams, useNavigate } from 'react-router-dom';
 import { AMENITIES, ROOM_RATES } from '../../backend/pricing.js';
-import Photo from '../components/Photo.jsx';
+import Photo, { preparePhoto } from '../components/Photo.jsx';
 import StayForm from '../components/StayForm.jsx';
 import { AMENITY_PAGES } from '../content.js';
 import { formatMoney } from '../format.js';
@@ -13,9 +14,18 @@ const LOWEST_RATE = Math.min(...Object.values(ROOM_RATES));
 
 // Four places side by side, each a link over its whole picture
 function Places() {
+  // A fast visitor is down here before pictures that load on sight. Whoever doesn't scroll loads none of them.
+  useEffect(() => {
+    const prepare = () => Object.values(AMENITY_PAGES).forEach(({ photo }) => photo && preparePhoto(photo));
+    addEventListener('scroll', prepare, { once: true, passive: true });
+    return () => removeEventListener('scroll', prepare);
+  }, []);
+
   return (
     <section className="places" aria-labelledby="places">
-      <h2 id="places">Also in the hotel</h2>
+      <h2 id="places" className="visually-hidden">
+        Also in the hotel
+      </h2>
       <ul>
         {Object.entries(AMENITY_PAGES).map(([name, { title, scene, photo, amenity }]) => {
           const price = AMENITIES.find((a) => a.name === amenity)?.price;

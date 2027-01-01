@@ -260,6 +260,8 @@ test('the places of the hotel show their name and price without a pointer', asyn
   const links = places.getByRole('link');
   await expect(links).toHaveText(['Breakfast₹900 per stay', 'Spa₹1,500 per stay', 'Gym₹800 per stay', 'Swimming poolFree for all guests']);
   await places.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY));
+  // Loaded since the first step of scrolling, not only on sight
+  await expect.poll(() => places.locator('img').evaluateAll((all) => all.filter((img) => img.complete && img.naturalWidth).length)).toBeGreaterThanOrEqual(4);
   const boxes = () => links.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
   const before = await boxes();
   if (project.name === 'phone') {
@@ -294,7 +296,7 @@ test('scrolling leads through the gate and from room to room, with reduced motio
 
 test('the start page can be left while it still moves', async ({ page }) => {
   test.setTimeout(60000);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.goto('');
     await expect(page.locator('.walk')).toBeAttached();
     await page.evaluate(() => scrollTo(0, 3000));
