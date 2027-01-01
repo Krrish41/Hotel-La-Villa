@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { resetDemoData } from '../api.js';
 import Dialog from './Dialog.jsx';
 
-export default function DemoNote() {
+export default function ResetDemo() {
   const [asking, setAsking] = useState(false);
   const reset = () => {
     resetDemoData();
@@ -11,8 +11,7 @@ export default function DemoNote() {
 
   return (
     <>
-      <span>Demo: the hotel doesn’t exist, and bookings stay in this browser.</span>
-      <button type="button" className="link" onClick={() => setAsking(true)}>
+      <button type="button" className="button" onClick={() => setAsking(true)}>
         Reset demo data
       </button>
       {asking && (

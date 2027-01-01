@@ -36,8 +36,7 @@ void main() {
   // How much night there is, with an uneven edge
   float n = noise(at * vec2(21.0, 12.0) + time * 0.12) * 0.65 + noise(at * vec2(55.0, 31.0) - time * 0.1) * 0.35;
   float painted = texture(trail, at).r;
-  float m = smoothstep(0.1, 0.72, painted + (n - 0.5) * 0.3 * smoothstep(0.0, 0.2, painted));
-  m = mix(hour, hour < 0.5 ? 1.0 : 0.0, m);
+  float opened = smoothstep(0.02, 0.95, painted + (n - 0.5) * 0.3 * smoothstep(0.0, 0.3, painted));
 
   vec3 light = texture(day, uv).rgb;
   vec3 dark = texture(night, uv).rgb;
@@ -45,9 +44,13 @@ void main() {
   dark *= 1.0 + star * (sin(time * (1.2 + hash(floor(p / 9.0)) * 3.0) + hash(floor(p / 9.0)) * 40.0) * 0.55);
 
   // Between day and night the light turns to evening
-  float dusk = 4.0 * m * (1.0 - m);
+  float dusk = 4.0 * hour * (1.0 - hour);
   vec3 evening = light * vec3(1.22, 0.74, 0.52);
-  color = vec4(mix(mix(light, evening, dusk * 0.75), dark, smoothstep(0.15, 1.0, m)), 1.0);
+  vec3 now = mix(mix(light, evening, dusk * 0.75), dark, smoothstep(0.15, 1.0, hour));
+  // What the pointer opens fades into it, a little warmer on the way, like lamp light that ends on a wall
+  vec3 other = hour < 0.5 ? dark : light;
+  float rim = 4.0 * opened * (1.0 - opened);
+  color = vec4(mix(now, other, opened) * mix(vec3(1.0), vec3(1.07, 0.98, 0.84), rim), 1.0);
 }`;
 
 const TRAIL = { width: 256, height: 144 };

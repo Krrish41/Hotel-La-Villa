@@ -18,6 +18,7 @@ from PIL import Image
 STEEP = 500.0
 LAYERS = ["morning", "noon", "evening", "moon", "lamps"]
 STILLS = {"day": 9, "evening": 18, "night": 21.5}  # for the time until the lights are loaded
+SHOWN = "double-bed-wide"  # the About page shows each light of this room by itself
 
 
 def load(place):
@@ -157,6 +158,9 @@ def main():
                 code = np.log1p(STEEP * np.clip(light / scale, 0, 1)) / np.log1p(STEEP)
                 Image.fromarray((code * 255 + 0.5).astype(np.uint8)).save(args.out / f"{folder.name}-{name}.avif", quality=args.quality, subsampling="4:4:4", speed=5)
                 scales.append(round(scale, 5))
+                if folder.name == SHOWN:
+                    alone = Image.fromarray((film(light) * 255 + 0.5).astype(np.uint8)).resize((480, 270), Image.LANCZOS)
+                    alone.save(args.out / f"{folder.name}-only-{name}.avif", quality=args.quality, speed=5)
             walls = {}
             for name, hour in STILLS.items():
                 still = finished(lights, hour)

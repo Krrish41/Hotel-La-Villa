@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ROOM_CAPACITY, ROOM_RATES } from '../../backend/pricing.js';
 import { ROOMS } from '../content.js';
 import { count, formatMoney } from '../format.js';
-import Scene from './Scene.jsx';
+import Scene, { prepareScene } from './Scene.jsx';
 
 const LENGTH = 1.35; // screens of scrolling per room
 const REST = 0.5; // share of it in which the room stands still
@@ -32,7 +32,9 @@ export default function RoomWalk() {
   const [current, setCurrent] = useState(0);
   const [isWalk, setIsWalk] = useState(true);
 
-  useEffect(() => {
+  // A layout effect, because it ends together with the page. An effect ends a moment later, and a picture drawn in between
+  // finds no rooms.
+  useLayoutEffect(() => {
     const area = section.current;
     const stage = area.firstElementChild;
     let frame = 0;
@@ -67,6 +69,14 @@ export default function RoomWalk() {
       removeEventListener('scroll', ask);
       removeEventListener('resize', ask);
     };
+  }, []);
+
+  // After everything that the first view needs
+  useEffect(() => {
+    const prepare = () => ROOMS.forEach((room) => prepareScene(room.slug));
+    if (document.readyState === 'complete') prepare();
+    else addEventListener('load', prepare, { once: true });
+    return () => removeEventListener('load', prepare);
   }, []);
 
   const goTo = (i) => {

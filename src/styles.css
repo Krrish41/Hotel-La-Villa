@@ -20,6 +20,9 @@
   --danger: #a3231a;
   --on-danger: #ffffff;
   --good: #566340;
+  --fill: #0b1533;
+  --fill-hover: #1d5a99;
+  --on-fill: #fff6e2;
   --first: #1d5a99;
   --second: #b5772f;
 
@@ -39,13 +42,15 @@
   --size-title: clamp(40px, 5.4vw, 80px);
   --size-display: clamp(54px, 8.4vw, 148px);
   --radius-card: 8px;
-  --radius-control: 6px;
+  --radius-control: 10px;
+  --stay-bar: 96px;
   --serif: 'Rozha One', 'Bodoni MT', Didot, Georgia, serif;
   --settle: cubic-bezier(0.16, 1, 0.3, 1);
   color: var(--text);
   color-scheme: light;
   background: var(--page);
-  font: var(--size-body) / 1.5 Hind, system-ui, sans-serif;
+  /* 26 px. Whole lines keep everything below them on whole pixels, so that the words stand in the middle of a button. */
+  font: var(--size-body) / 1.53 Hind, system-ui, sans-serif;
   transition-property: --page, --surface, --text, --muted, --line, --soft;
   transition-duration: 0.6s;
 }
@@ -62,6 +67,9 @@
   --action-hover: #6d2812;
   --danger: #8d1229;
   --good: #535c2f;
+  --fill: #913a1d;
+  --fill-hover: #6d2812;
+  --on-fill: #ffffff;
   --first: #913a1d;
   --second: #cf8a2c;
 }
@@ -80,6 +88,9 @@
   --danger: #ffa596;
   --on-danger: #131b38;
   --good: #3f4f2e;
+  --fill: #ffc163;
+  --fill-hover: #ffd696;
+  --on-fill: #131b38;
   --first: #ffc163;
   --second: #7fb0ea;
   color-scheme: dark;
@@ -111,7 +122,7 @@ h1,
 h2 {
   font-family: var(--serif);
   font-weight: 400;
-  line-height: 1.05;
+  line-height: round(1.05em, 2px);
   margin: 0;
   text-wrap: balance;
 }
@@ -125,7 +136,7 @@ h2 {
 }
 
 .display {
-  font: 400 var(--size-display) / 0.92 var(--serif);
+  font: 400 var(--size-display) / round(0.92em, 2px) var(--serif);
   letter-spacing: -0.01em;
 }
 
@@ -138,6 +149,14 @@ dl {
 
 a {
   color: var(--action);
+  text-decoration: none;
+}
+
+/* Only a link inside a text is underlined. */
+p > a,
+p:not(.open-now) > .link,
+.credits a {
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
@@ -158,6 +177,7 @@ img {
 
 small {
   display: block;
+  line-height: 22px;
   color: var(--muted);
   font-size: var(--size-small);
 }
@@ -184,12 +204,13 @@ textarea,
 .picker,
 .stay-field {
   font: inherit;
+  line-height: 26px;
   font-weight: 400;
   color: inherit;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 8px 12px;
+  min-height: 48px;
+  padding: 8px 14px;
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--edge);
@@ -354,26 +375,36 @@ legend {
   margin-left: auto;
 }
 
+/* Controls have a line of 26 px: browsers round the half pixels of a line upwards, and the words with it. */
+.check,
+nav a {
+  line-height: 26px;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
-  padding: 8px 18px;
+  min-height: 48px;
+  padding: 8px 24px;
   font: inherit;
+  line-height: 26px;
   font-weight: 600;
   text-decoration: none;
-  color: var(--on-action);
-  background: var(--action);
-  border: 1px solid var(--action);
+  color: var(--on-fill);
+  background: var(--fill);
+  border: 1px solid var(--fill);
   border-radius: var(--radius-control);
   cursor: pointer;
-  transition: transform 0.25s var(--settle);
+  transition:
+    background-color 0.25s,
+    transform 0.25s var(--settle);
 }
 
 .button:hover {
-  color: var(--on-action);
-  background: var(--action-hover);
+  color: var(--on-fill);
+  background: var(--fill-hover);
+  border-color: var(--fill-hover);
 }
 
 .button:active {
@@ -388,8 +419,9 @@ legend {
 }
 
 .button.quiet {
-  color: var(--action);
+  color: var(--text);
   background: transparent;
+  border-color: var(--edge);
 }
 
 .button.quiet:hover {
@@ -407,16 +439,16 @@ legend {
   min-height: 44px;
   padding: 0;
   font: inherit;
+  line-height: 26px;
+  font-weight: 600;
   color: var(--action);
-  text-decoration: underline;
-  text-underline-offset: 3px;
   background: none;
   border: 0;
   cursor: pointer;
 }
 
 .link[aria-pressed='true'] {
-  font-weight: 700;
+  color: var(--text);
 }
 
 .actions {
@@ -453,35 +485,58 @@ input[aria-invalid] {
   box-shadow: 0 0 0 1px var(--danger);
 }
 
-/* Header, with the sun above its line */
+/* Header: lies at the top of the page, clear over a picture, and comes back into the window when somebody scrolls up */
 
 .site-header {
-  position: fixed;
+  position: absolute;
   z-index: 10;
   inset: 0 0 auto;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 4px 28px;
   min-height: var(--bar);
   padding: 0 var(--edge-of-scene);
-  color: var(--cream);
-  background: var(--night);
-  transition: background-color 0.3s;
+  background: var(--page);
+  transition:
+    color 0.3s,
+    background-color 0.3s;
 }
 
 .site-header.clear {
+  color: var(--cream);
   background: transparent;
+}
+
+.site-header:is(.back, .gone) {
+  position: fixed;
+}
+
+.site-header.back {
+  animation: header-back 0.3s var(--settle);
+}
+
+.site-header.gone:not(:focus-within) {
+  visibility: hidden;
+  translate: 0 -100%;
+  transition:
+    translate 0.2s ease-in,
+    visibility 0s 0.2s;
+}
+
+@keyframes header-back {
+  from {
+    translate: 0 -100%;
+  }
 }
 
 .site-header a {
   color: inherit;
-  text-decoration: none;
 }
 
-.site-header :focus-visible,
-.site-header :has(> :focus-visible).sky,
-.arrival > .arrival-stage > .view :focus-visible,
-.extras :focus-visible,
+.site-header.clear :focus-visible,
+.stay-bar :focus-visible,
+.places :focus-visible,
 .on-scene :focus-visible,
 .on-wall :focus-visible,
 .doors :focus-visible,
@@ -509,115 +564,15 @@ input[aria-invalid] {
 
 .site-header nav a:hover,
 .site-header nav a.active {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
+  color: var(--action);
 }
 
-.hour {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 auto;
-  font-weight: 400;
+.site-header nav a.active {
+  font-weight: 600;
 }
 
-.hour b {
-  width: 3.1em;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.sky {
-  position: relative;
-  width: clamp(90px, 13vw, 220px);
-  height: 44px;
-  border-radius: var(--radius-control);
-}
-
-.sky svg {
-  position: absolute;
-  inset: 8px 0 auto;
-  width: 100%;
-  height: 28px;
-  overflow: visible;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-dasharray: 2 5;
-  stroke-linecap: round;
-  opacity: 0.75;
-}
-
-.sky path {
-  vector-effect: non-scaling-stroke;
-}
-
-/* The sun runs on the curve of the picture: 4 s (1 - s) is 0 at both ends and 1 in the middle. */
-.sky i {
-  position: absolute;
-  left: calc(var(--share) * 100%);
-  top: calc(34.8px - 24.5px * 4 * var(--share) * (1 - var(--share)));
-  width: 18px;
-  height: 18px;
-  margin: -9px;
-  background: var(--lamp);
-  border-radius: 50%;
-  box-shadow: 0 0 14px 3px rgb(255 193 99 / 60%);
-  transition: background-color 0.5s;
-}
-
-[data-light='evening'] .sky i {
-  background: #ff8b4a;
-}
-
-[data-light='night'] .sky i {
-  background: #dfe8ff;
-  box-shadow:
-    inset -5px 2px 0 1px #93a3d1,
-    0 0 12px 2px rgb(190 208 255 / 45%);
-}
-
-.sky input {
-  position: absolute;
-  inset: 0 -8px;
-  width: calc(100% + 16px);
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
-  cursor: grab;
-}
-
-.sky:has(:focus-visible) {
-  outline: 3px solid var(--lamp);
-  outline-offset: 6px;
-}
-
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 24px;
-  padding: 12px var(--gutter);
-  margin-top: 72px;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  font-size: var(--size-small);
-}
-
-.site-footer a {
-  padding: 11px 0;
-}
-
-.site-footer dialog {
-  font-size: var(--size-body);
-}
-
-.site-footer:is(main:has(.extras, .full-scene, .room-page) + *) {
-  margin-top: 0;
+.site-header.clear nav :is(a:hover, a.active) {
+  color: #ffd696;
 }
 
 .page {
@@ -626,11 +581,7 @@ input[aria-invalid] {
   width: 100%;
   max-width: 1248px;
   margin: 0 auto;
-  padding: calc(var(--bar) + 48px) 24px 0;
-}
-
-.admin-nav + .page {
-  padding-top: 40px;
+  padding: 32px 24px 72px;
 }
 
 .page > a,
@@ -645,6 +596,7 @@ input[aria-invalid] {
 .page section > a,
 .page > div > a {
   padding: 10px 0;
+  font-weight: 600;
 }
 
 .panel {
@@ -661,21 +613,23 @@ input[aria-invalid] {
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+
+.room-view,
+.arch {
   background: var(--wall-day);
 }
 
-[data-light='evening'] .room-view {
+[data-light='evening'] :is(.room-view, .arch) {
   background: var(--wall-evening);
 }
 
-[data-light='night'] .room-view {
+[data-light='night'] :is(.room-view, .arch) {
   background: var(--wall-night);
 }
 
 .room-view img,
 .room-view canvas,
-.behind img,
-.arch img,
 .full-scene > img {
   position: absolute;
   inset: 0;
@@ -707,17 +661,51 @@ input[aria-invalid] {
   opacity: 1;
 }
 
-/* Photos were taken by day. In the evening and at night they get darker, like the rest of the page. */
-:is(.behind, .full-scene) > img:not(.still) {
+/* A soft shade at the top of a picture keeps the header readable. The sky over the villa needs only a little. */
+.full-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 220px;
+  background: linear-gradient(rgb(7 13 34 / 74%), rgb(7 13 34 / 65%) 18%, rgb(7 13 34 / 42%) 38%, rgb(7 13 34 / 12%) 74%, transparent);
+  pointer-events: none;
+}
+
+.view::after,
+.room-behind::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 96px;
+  background: linear-gradient(rgb(7 13 34 / 26%), rgb(7 13 34 / 20%) 52%, transparent);
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.inside .view::after {
+  opacity: 0;
+}
+
+/* The beams of the ceiling are brighter than the sky. */
+.room-behind::after {
+  background: linear-gradient(rgb(7 13 34 / 50%), rgb(7 13 34 / 42%) 52%, transparent);
+}
+
+.full-scene > :is(.on-scene, .login, .guest-book) {
+  z-index: 1;
+}
+
+/* Photos were taken by day. In the evening they get warmer. For the night the spa and the pool have a second picture. */
+:is(.place-picture, .full-scene) > img:not(.still) {
   transition: filter 0.7s;
 }
 
-[data-light='evening'] :is(.behind, .full-scene) > img:not(.still) {
+[data-light='evening'] :is(.place-picture, .full-scene) > img:not(.still) {
   filter: sepia(0.45) saturate(1.35) brightness(0.86);
 }
 
-[data-light='night'] :is(.behind, .full-scene) > img:not(.still) {
-  filter: brightness(0.42) saturate(0.75) contrast(1.05) hue-rotate(8deg);
+[data-light='night'] :is(.place-picture, .full-scene) > img:not(.still) {
+  filter: brightness(0.94);
 }
 
 /* Start page: arrival at the villa, through the gate to the reception */
@@ -745,12 +733,13 @@ input[aria-invalid] {
   touch-action: pan-y;
 }
 
-/* Always 16:9 and at least as large as the view. What is too high is cut from the sky and from the pool. */
+/* Always 16:9 and at least as large as the view. What is too high is cut from the sky and from the pool, but the foot of
+   the gate (0.161 of the height) stays above the bar with the dates. */
 .scene {
   --cut-share: 0.8;
   --width: max(100cqw, 177.78cqh);
   --height: calc(var(--width) * 0.5625);
-  --cut: min((var(--height) - 100cqh) * var(--cut-share), var(--height) * 0.14);
+  --cut: clamp(0px, (var(--height) - 100cqh) * var(--cut-share), var(--height) * 0.161 - var(--stay-bar));
   --roof: calc(100cqh - var(--height) * 0.602 + var(--cut));
   position: absolute;
   bottom: calc(var(--cut) * -1);
@@ -787,6 +776,81 @@ input[aria-invalid] {
   mask: url('./villa/villa-sky.webp') 0 0 / 100% 100%;
 }
 
+/* The sun runs from the left end of the roof to the right one, 4 s (1 - s) is 0 at both ends and 1 in the middle. */
+.sun {
+  --size: clamp(64px, 6.6cqw, 128px);
+  --edge: 3cqw;
+  position: absolute;
+  bottom: 60.2%;
+  left: calc(50% - 50cqw);
+  width: 100cqw;
+  height: calc(var(--roof) - var(--bar));
+}
+
+.sun i {
+  position: absolute;
+  bottom: calc((100% - var(--size)) * 4 * var(--share) * (1 - var(--share)));
+  left: calc(var(--edge) + (100% - 2 * var(--edge) - var(--size)) * var(--share));
+  width: var(--size);
+  height: var(--size);
+  background: radial-gradient(#ffe08a 8%, #ffbf3c 62%, #f9a51f);
+  border-radius: 50%;
+  box-shadow:
+    0 0 36px 8px rgb(255 190 80 / 60%),
+    0 0 140px 50px rgb(255 205 110 / 40%);
+}
+
+[data-light='evening'] .sun i {
+  background: radial-gradient(#ffe3ae 20%, #ff9a4d 80%);
+  box-shadow:
+    0 0 50px 16px rgb(255 140 70 / 70%),
+    0 0 180px 80px rgb(255 110 50 / 45%);
+}
+
+[data-light='night'] .sun i {
+  background: radial-gradient(circle at 34% 36%, #e6ecff 20%, #9fb0e0);
+  box-shadow:
+    0 0 30px 6px rgb(200 215 255 / 45%),
+    0 0 120px 40px rgb(150 175 255 / 25%);
+}
+
+.sun input {
+  position: absolute;
+  inset: 0 var(--edge);
+  width: calc(100% - 2 * var(--edge));
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+.sun input:active {
+  cursor: grabbing;
+}
+
+/* As wide as the sun, so that the sun stays under the pointer */
+.sun input::-webkit-slider-thumb {
+  width: var(--size);
+  height: 100%;
+  appearance: none;
+}
+
+.sun input::-moz-range-thumb {
+  width: var(--size);
+  height: 100%;
+  border: 0;
+}
+
+.sun:has(:focus-visible) i {
+  outline: 3px solid var(--lamp);
+  outline-offset: 6px;
+}
+
 /* The letters stand on the roof and end below the header. */
 .sky-title h1 {
   position: absolute;
@@ -797,6 +861,8 @@ input[aria-invalid] {
   line-height: 0.74;
   text-align: center;
   white-space: nowrap;
+  /* Keeps the edge of a letter in front of the sun */
+  text-shadow: 0 0 0.07em rgb(70 38 0 / 42%);
 }
 
 .hall {
@@ -810,22 +876,49 @@ input[aria-invalid] {
   position: absolute;
   inset: auto 0 0;
   max-width: none;
-  padding: 140px var(--edge-of-scene) 36px;
+  padding: 140px var(--edge-of-scene) calc(var(--stay-bar) + 32px);
   color: var(--cream);
-  background: linear-gradient(transparent, rgb(7 13 34 / 82%));
+  background: linear-gradient(transparent, rgb(7 13 34 / 58%) 42%, rgb(7 13 34 / 84%));
 }
 
 .through .scene {
   visibility: hidden;
 }
 
+/* The dates lie in the picture, all the way through the gate. */
 .stay-bar {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 720px);
   gap: 16px 48px;
   align-items: center;
-  padding: 14px var(--edge-of-scene);
-  background: var(--page);
+  padding: 0 var(--edge-of-scene) 28px;
+  color: var(--cream);
+}
+
+.stay-bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -56px 0 0;
+  background: linear-gradient(transparent, rgb(7 13 34 / 60%) 52%, rgb(7 13 34 / 74%));
+  pointer-events: none;
+}
+
+.stay-bar .stay-field {
+  color: var(--text);
+}
+
+.stay-bar .button {
+  color: var(--night);
+  background: var(--lamp);
+  border-color: var(--lamp);
+}
+
+.stay-bar .button:hover {
+  background: #ffd696;
 }
 
 .stay-bar strong,
@@ -952,64 +1045,105 @@ input[aria-invalid] {
   transform: scale(1.2);
 }
 
-.extras {
+/* Also in the hotel: four places side by side. The one that is pointed at gets wider. */
+
+.places {
   position: relative;
-  display: grid;
-  align-items: end;
-  min-height: 100svh;
-  overflow: hidden;
   color: var(--cream);
   background: var(--night);
 }
 
-.behind {
+.places::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: scale(1.06);
-  transition:
-    opacity 0.5s,
-    transform 1.6s var(--settle);
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 320px;
+  background: linear-gradient(rgb(7 13 34 / 66%), rgb(7 13 34 / 50%) 40%, transparent);
+  pointer-events: none;
 }
 
-.behind.shown {
-  opacity: 1;
-  transform: none;
+.places h2 {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--bar) + 24px);
+  left: var(--edge-of-scene);
+  font-size: var(--size-row);
+  pointer-events: none;
 }
 
-.words {
-  position: relative;
-  padding: 160px var(--edge-of-scene) 48px;
-  background: linear-gradient(transparent, rgb(7 13 34 / 86%) 45%);
-}
-
-.extras ul {
+.places ul {
+  display: flex;
   max-width: none;
+  height: 100svh;
+  min-height: 520px;
   padding: 0;
   list-style: none;
 }
 
-.extras li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 24px;
+.places li {
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex-grow 0.7s var(--settle);
 }
 
-.extras a {
-  padding: 6px 0;
-  font-size: var(--size-title);
-  line-height: 1.05;
+.places li:is(:hover, :focus-within) {
+  flex-grow: 1.5;
+}
+
+.places a {
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  height: 100%;
+  padding: 0 28px 44px;
+  overflow: hidden;
   color: inherit;
-  text-decoration: none;
-  transition: transform 0.5s var(--settle);
 }
 
-.extras a:hover,
-.extras a:focus-visible {
-  color: var(--lamp);
-  transform: translateX(0.2em);
+.places li:first-child a {
+  padding-left: var(--edge-of-scene);
+}
+
+.places a::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgb(7 13 34 / 88%));
+}
+
+.places a:focus-visible {
+  outline-offset: -6px;
+}
+
+.places a > :not(.place-picture) {
+  position: relative;
+  z-index: 1;
+}
+
+.places b {
+  font: 400 clamp(30px, 2.45vw, 56px) / 1.05 var(--serif);
+}
+
+.place-picture {
+  position: absolute;
+  inset: 0;
+}
+
+/* Wider than its field from the start, so that it stands still while the field opens */
+.place-picture img {
+  position: absolute;
+  left: 50%;
+  width: max(100%, 40vw);
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  translate: -50%;
+}
+
+.place-picture.dining img {
+  object-position: 74%;
 }
 
 /* Check-in and check-out */
@@ -1032,7 +1166,8 @@ input[aria-invalid] {
   grid-template-columns: auto 26px auto 1fr;
   align-items: center;
   gap: 16px;
-  line-height: 1.25;
+  padding: 9px 14px 8px;
+  line-height: 22px;
 }
 
 .stay-field > span {
@@ -1041,6 +1176,7 @@ input[aria-invalid] {
 
 .stay-field small {
   font-weight: 400;
+  line-height: 19px;
 }
 
 .stay-field i,
@@ -1065,6 +1201,7 @@ input[aria-invalid] {
 }
 
 .stay-field em {
+  margin-top: 1px;
   font-style: normal;
   color: var(--muted);
   text-align: right;
@@ -1168,8 +1305,8 @@ input[aria-invalid] {
   line-height: 1.15;
   color: inherit;
   background: none;
-  border: 1.5px solid transparent;
-  border-radius: 24px 24px 4px 4px;
+  border: 0;
+  border-radius: 28px;
   cursor: pointer;
 }
 
@@ -1184,7 +1321,7 @@ input[aria-invalid] {
 }
 
 .month button:hover:not([aria-disabled]) {
-  border-color: var(--action);
+  background: var(--soft);
 }
 
 .month button[aria-disabled] {
@@ -1198,37 +1335,35 @@ input[aria-invalid] {
 }
 
 .month button[aria-current] b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  font-weight: 700;
+  color: var(--action);
 }
 
 .month .sold-out b {
   text-decoration: line-through;
 }
 
-.month .in {
-  background: var(--soft);
+/* One shape from the arrival to the departure, round at its two ends */
+.month :is(.start, .in, .end) button,
+.month :is(.start, .in, .end) button:hover {
+  background: var(--fill);
+  border-radius: 0;
+}
+
+.month :is(.start, .in, .end) :is(button, b, button span) {
+  color: var(--on-fill);
 }
 
 .month .start button,
+.month .start button:hover {
+  border-top-left-radius: 28px;
+  border-bottom-left-radius: 28px;
+}
+
 .month .end button,
-.month .start button span,
-.month .end button span {
-  color: var(--on-action);
-}
-
-.month .start button,
-.month .end button {
-  background: var(--action);
-}
-
-.month .start:not(.end):has(+ :is(.in, .end)) {
-  background: linear-gradient(90deg, transparent 50%, var(--soft) 50%);
-}
-
-.month .in + .end:not(.start) {
-  background: linear-gradient(90deg, var(--soft) 50%, transparent 50%);
+.month .end button:hover {
+  border-top-right-radius: 28px;
+  border-bottom-right-radius: 28px;
 }
 
 .date-dialog .month button {
@@ -1285,7 +1420,7 @@ td > .link {
 .corridor {
   display: grid;
   gap: 20px;
-  padding: calc(var(--bar) + 28px) var(--edge-of-scene) 0;
+  padding: calc(var(--bar) + 28px) var(--edge-of-scene) 56px;
 }
 
 .corridor-head {
@@ -1318,13 +1453,23 @@ td > .link {
   position: relative;
   height: max(300px, calc(100svh - var(--bar) - 322px));
   overflow: hidden;
-  background: var(--night);
+  container-type: size;
   clip-path: inset(3% 9% 0 9% round 999px 999px 0 0);
   transition: clip-path 0.7s var(--settle);
 }
 
+/* The upright pictures are twice as high as wide, and their upper quarter shows the ceiling. Only the part below may be seen. */
 .arch img {
-  transform: scale(1.1);
+  --wide: max(100cqw, 72cqh);
+  position: absolute;
+  top: calc(var(--wide) * -0.54);
+  left: 50%;
+  width: var(--wide);
+  max-width: none;
+  height: auto;
+  translate: -50%;
+  transform: scale(1.08);
+  transform-origin: 50% 30%;
   transition:
     opacity 0.7s,
     transform 0.9s var(--settle);
@@ -1363,9 +1508,7 @@ td > .link {
 }
 
 .door:hover h2 a {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
+  color: var(--action);
 }
 
 .door strong,
@@ -1421,6 +1564,10 @@ td > .link {
   gap: 0 14px;
 }
 
+.on-scene .open-now .link {
+  color: var(--lamp);
+}
+
 .login {
   position: relative;
   align-self: center;
@@ -1437,7 +1584,7 @@ td > .link {
 
 .room-page {
   display: grid;
-  grid-template-columns: var(--edge-of-scene) 460px minmax(0, 1fr);
+  grid-template-columns: var(--edge-of-scene) 500px minmax(0, 1fr);
   background: var(--night);
 }
 
@@ -1457,7 +1604,7 @@ td > .link {
 
 .room-page > .panel {
   grid-column: 2;
-  margin: calc(var(--bar) + 24px) 0 48px;
+  margin: calc(var(--bar) + 24px) 0 32px;
 }
 
 .room-page > .on-scene {
@@ -1491,6 +1638,16 @@ td > .link {
 .booking {
   display: grid;
   gap: 16px;
+}
+
+.booking fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+}
+
+.booking .pair {
+  align-items: start;
 }
 
 .panel.booked {
@@ -1648,10 +1805,77 @@ dialog dd {
   color: var(--muted);
 }
 
+.about {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px 56px;
+  padding-left: var(--edge-of-scene);
+}
+
+.about > section {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.about > section:first-child {
+  padding-top: calc(var(--bar) + 48px);
+}
+
+.about > section:last-child {
+  padding-bottom: 48px;
+}
+
 .credits {
   display: grid;
   gap: 8px;
   padding-left: 20px;
+}
+
+/* The room stays in the window while the text beside it moves. */
+.five-lights {
+  position: sticky;
+  top: var(--bar);
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  align-self: start;
+  height: calc(100svh - var(--bar));
+  min-height: 440px;
+  margin: var(--bar) 0 0;
+  color: var(--cream);
+  background: var(--night);
+}
+
+.five-lights > div {
+  position: relative;
+}
+
+.five-lights figcaption {
+  padding: 20px 24px 12px;
+  font: 400 var(--size-heading) / 1.2 var(--serif);
+}
+
+.five-lights ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  max-width: none;
+  padding: 0 24px 24px;
+  list-style: none;
+}
+
+.five-lights li img {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: var(--radius-control);
+}
+
+.five-lights b {
+  display: block;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Manager pages */
@@ -1764,18 +1988,20 @@ dialog dd {
   align-items: center;
   gap: 0 24px;
   padding: var(--bar) var(--gutter) 0;
-  background: var(--soft);
 }
 
 .admin-nav a {
   padding: 10px 0;
-  text-decoration: none;
+  color: var(--muted);
+}
+
+.admin-nav a:hover {
+  color: var(--action);
 }
 
 .admin-nav a.active {
-  color: var(--text);
-  font-weight: 700;
-  box-shadow: inset 0 -3px var(--action);
+  color: var(--action);
+  font-weight: 600;
 }
 
 .admin-nav span {
@@ -2004,9 +2230,9 @@ dialog form {
     overflow: hidden;
   }
 
-  .view {
-    flex: none;
-    height: calc(100svh - 84px);
+  .arrival-stage {
+    position: relative;
+    height: 100svh;
   }
 }
 
@@ -2037,6 +2263,20 @@ dialog form {
     flex: none;
     height: max(100svh, 380px);
   }
+
+  .scene {
+    --stay-bar: 24px;
+  }
+
+  .stay-bar {
+    position: static;
+    padding: 16px var(--edge-of-scene);
+    color: inherit;
+  }
+
+  .stay-bar::before {
+    content: none;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -2045,6 +2285,7 @@ dialog form {
     min-width: 76px;
     min-height: 44px;
     font: inherit;
+    line-height: 26px;
     font-weight: 600;
     color: inherit;
     background: none;
@@ -2060,6 +2301,10 @@ dialog form {
 
   .site-header nav {
     display: none;
+  }
+
+  .site-header:has(nav.open) {
+    padding-top: 10px;
   }
 
   .site-header nav.open {
@@ -2078,11 +2323,28 @@ dialog form {
     gap: 12px;
   }
 
+  :root {
+    --stay-bar: 150px;
+  }
+
   .stay-bar {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding-top: 10px;
-    padding-bottom: 12px;
+  }
+
+  .places ul {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .places li {
+    flex: 1 1 50%;
+    height: 50svh;
+    min-height: 300px;
+  }
+
+  .place-picture img {
+    width: max(100%, 64vw);
   }
 
   .stay-form {
@@ -2106,6 +2368,7 @@ dialog form {
 
   .room-page {
     grid-template-columns: minmax(0, 1fr);
+    background: var(--page);
   }
 
   .room-behind {
@@ -2146,7 +2409,8 @@ dialog form {
 
   /* The picture stands above the text. */
   .above-text {
-    grid-template-rows: 50svh auto;
+    padding-top: 0;
+    grid-template-rows: 54svh auto;
   }
 
   .above-text > :is(.room-view, img) {
@@ -2175,14 +2439,6 @@ dialog form {
     column-gap: 12px;
   }
 
-  .hour {
-    gap: 8px;
-  }
-
-  .sky {
-    width: clamp(64px, 22vw, 120px);
-  }
-
   .stay-field {
     grid-template-columns: auto 20px auto;
     gap: 10px;
@@ -2193,17 +2449,72 @@ dialog form {
     display: none;
   }
 
-  .stay-bar .stay-form {
-    grid-template-columns: minmax(0, 1fr);
+  .stay-bar {
+    padding-bottom: 20px;
   }
 
-  .hall p {
-    padding-bottom: 24px;
+  .stay-bar > p {
+    display: none;
+  }
+
+  .stay-bar .stay-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* One below the other */
+  .places li,
+  .places li:is(:hover, :focus-within) {
+    flex: 1 0 100%;
+    height: 44svh;
+  }
+
+  .places a {
+    padding: 0 16px 24px;
+  }
+
+  .place-picture img {
+    width: 100%;
+  }
+
+  .booking fieldset,
+  .booking .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .page {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  .about {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .about > section {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .five-lights {
+    position: static;
+    grid-area: auto;
+    grid-template-rows: 46svh auto auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .five-lights figcaption {
+    padding: 16px 16px 12px;
+  }
+
+  .five-lights ul {
+    gap: 8px;
+    padding: 0 16px 20px;
+    font-size: var(--size-small);
   }
 
   .corridor-head .stay-form {
@@ -2238,6 +2549,11 @@ dialog form {
   .panel,
   dialog {
     padding: 20px 16px;
+  }
+
+  /* Buttons that don't fit beside each other are equally wide. */
+  dialog .actions > .button {
+    flex: 1 0 auto;
   }
 
   .stay-dialog,
@@ -2277,6 +2593,10 @@ dialog form {
 
   .house li:first-child {
     grid-column: 1 / -1;
+  }
+
+  .admin-nav {
+    gap: 0 18px;
   }
 
   .admin-nav span {

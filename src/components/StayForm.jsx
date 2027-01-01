@@ -45,7 +45,7 @@ function StayDialog({ stay, roomType, onClose, onDone }) {
     return {
       disabled,
       chosen: date === checkIn || date === checkOut,
-      className: [date === checkIn && 'start', date === end && 'end', isIn && 'in', isSoldOut(date) && 'sold-out'].filter(Boolean).join(' ') || undefined,
+      className: [date === checkIn && 'start', date === (end ?? checkIn) && 'end', isIn && 'in', isSoldOut(date) && 'sold-out'].filter(Boolean).join(' ') || undefined,
       note: isPast || !night ? undefined : night.price ? formatMoney(night.price) : 'Full',
       second: isPast || !night?.rooms ? undefined : `${night.rooms} free`,
       label: isPast

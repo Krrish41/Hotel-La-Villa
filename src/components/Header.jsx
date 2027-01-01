@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import HourSlider from '../villa/HourSlider.jsx';
 
 const PAGES = [
   ['/booking', 'Rooms'],
@@ -13,24 +12,50 @@ const PAGES = [
   ['/dashboard', 'Manager'],
 ];
 
-// Stays at the top of the window on every page. `overSky`: on the start page it is clear until the page moves.
-export default function Header({ overSky }) {
-  const [isOpen, setIsOpen] = useState(false); // only matters on small screens
-  const [isAtTop, setIsAtTop] = useState(true);
+const PICTURES = '.arrival, .walk, .places, .full-scene, .room-behind';
+const HEIGHT = 64; // --bar in styles.css
+const NUDGE = 4; // pixels a finger may tremble
 
-  useEffect(() => {
-    const look = () => setIsAtTop(scrollY < 24);
+const isOverPicture = () =>
+  [...document.querySelectorAll(PICTURES)].some((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top <= 1 && bottom >= HEIGHT / 2;
+  });
+
+// Scrolls away with the page and comes back as soon as somebody scrolls up, then on the ground of the page. So nothing
+// shines through it. Only at the top of a page that begins with a picture it is clear.
+export default function Header() {
+  const [isOpen, setIsOpen] = useState(false); // only matters on small screens
+  const [isClear, setIsClear] = useState(false);
+  const [place, setPlace] = useState('on-page'); // then 'back' and 'gone', both fixed to the window
+
+  useLayoutEffect(() => {
+    let last = scrollY;
+    const look = () => {
+      const isOver = isOverPicture();
+      const way = scrollY - last;
+      setIsClear(isOver);
+      if (scrollY <= 0) setPlace('on-page');
+      else if (way <= -NUDGE) setPlace('back');
+      else if (way >= NUDGE) setPlace((old) => (old === 'on-page' ? old : 'gone'));
+      if (scrollY <= 0 || Math.abs(way) >= NUDGE) last = scrollY;
+      // The bar of a phone's browser above the page
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue(isOver ? '--night' : '--page');
+    };
     look();
     addEventListener('scroll', look, { passive: true });
-    return () => removeEventListener('scroll', look);
+    addEventListener('resize', look);
+    return () => {
+      removeEventListener('scroll', look);
+      removeEventListener('resize', look);
+    };
   }, []);
 
   return (
-    <header className={overSky && isAtTop && !isOpen ? 'site-header clear' : 'site-header'}>
+    <header className={['site-header', place !== 'on-page' && (isOpen ? 'back' : place), place === 'on-page' && isClear && !isOpen && 'clear'].filter(Boolean).join(' ')}>
       <Link to="/" className="wordmark">
         <span>Hotel </span>La Villa
       </Link>
-      <HourSlider />
       <button type="button" className="menu-button" aria-expanded={isOpen} aria-controls="pages" onClick={() => setIsOpen(!isOpen)}>
         {isOpen ? 'Close' : 'Menu'}
       </button>

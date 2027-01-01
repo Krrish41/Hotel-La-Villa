@@ -1,20 +1,22 @@
 // Texts and pictures. Rates and room counts come from backend/pricing.js.
 import gym from './photos/gym.avif';
+import poolByNight from './photos/pool-by-night.avif';
 import pool from './photos/pool.avif';
+import spaByNight from './photos/spa-by-night.avif';
 import spa from './photos/spa.avif';
 
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 const CC0 = ['CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'];
 const BY_SA = ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'];
 
-const photo = (src, width, height, alt, shows, author, file, [license, licenseUrl]) => ({
-  src, width, height, alt, shows, author, page: COMMONS + encodeURIComponent(file), license, licenseUrl,
+const photo = (src, width, height, alt, shows, author, file, [license, licenseUrl], night) => ({
+  src, night, width, height, alt, shows, author, page: COMMONS + encodeURIComponent(file), license, licenseUrl,
 });
 
 export const PHOTOS = {
-  spa: photo(spa, 2240, 1935, 'Treatment room with a massage bed in front of a curtained window', 'Spa at Paradisus by Meliá Bali, Indonesia', 'Paradisus Bali', 'YHI_Spa_treatment_room_at_Paradisus_by_Meliá_Bali.jpg', BY_SA),
+  spa: photo(spa, 2240, 1935, 'Treatment room with a massage bed in front of a curtained window', 'Spa at Paradisus by Meliá Bali, Indonesia', 'Paradisus Bali', 'YHI_Spa_treatment_room_at_Paradisus_by_Meliá_Bali.jpg', BY_SA, spaByNight),
   gym: photo(gym, 2102, 1401, 'Fitness room with treadmills and weight machines on a green floor', 'Castellum Hotel, Hollókő, Hungary', 'Castellum Hotel Hollókő', 'Castellum_Hotel_Hollókő,_edzőterem_-59.jpg', CC0),
-  pool: photo(pool, 2240, 1493, 'Outdoor pool with palm trees and loungers around it', 'Hotel pool, photographed during WikiIndaba 2023', 'Mike Peel (www.mikepeel.net)', 'At_Wiki_Indaba_2023_194.jpg', BY_SA),
+  pool: photo(pool, 2240, 1493, 'Outdoor pool with palm trees and loungers around it', 'Hotel pool, photographed during WikiIndaba 2023', 'Mike Peel (www.mikepeel.net)', 'At_Wiki_Indaba_2023_194.jpg', BY_SA, poolByNight),
 };
 
 // The rendered places besides the rooms. `name` is the name of the pictures in src/rooms.

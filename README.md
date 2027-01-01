@@ -8,7 +8,7 @@ The hosted version is a demo without a server. It runs the same booking rules in
 
 ![Start page: a villa by day, with the night and lit windows where the pointer has been](docs/day-and-night.jpg)
 
-The sun at the top of every page sets the hour. Drag it, and the light in the rooms changes from morning to lamplight. On the start page the pointer shows the villa by night, and scrolling leads through the gate, past the reception and through the four rooms.
+The sun in the sky of the start page sets the hour for the whole site. Pull it to the right, and morning turns into night, at the villa and in every room. The pointer shows the villa by night, and scrolling leads through the gate, past the reception and through the four rooms.
 
 ![The Double Bed room at 9:00, 18:00 and 21:30](docs/one-room-three-hours.jpg)
 
@@ -82,7 +82,7 @@ The rules live in files without any framework: [pricing.js](backend/pricing.js) 
 
 Addresses under `/api/admin/` need the token of the manager. After 10 failed logins in 15 minutes the login is locked for the rest of that time.
 
-The rooms, the breakfast table and the reception are built and rendered in Blender, [each light separately](render/README.md): morning, noon, evening, moon and lamps. [room-light.js](src/villa/room-light.js), a WebGL shader without a library, adds the lights up for the hour on the slider, so there are no steps between day and night. The distance of every point is stored too, which lets the view follow the pointer a little. [night-light.js](src/villa/night-light.js) shows the night at the villa. Without WebGL, or if one picture takes too long to draw (30 ms in a room, 80 ms at the villa), the page shows finished pictures of the day, the evening and the night.
+The rooms, the breakfast table and the reception are built and rendered in Blender, [each light separately](render/README.md): morning, noon, evening, moon and lamps. [room-light.js](src/villa/room-light.js), a WebGL shader without a library, adds the lights up for the hour, so there are no steps between day and night. The [About page](https://hotel-la-villa.vercel.app/#/aboutus) shows one room beside its five lights. The distance of every point is stored too, which lets the view follow the pointer a little. [night-light.js](src/villa/night-light.js) shows the night at the villa. Without WebGL, or if one picture takes too long to draw (30 ms in a room, 80 ms at the villa), the page shows finished pictures of the day, the evening and the night.
 
 ## Tests
 
@@ -104,4 +104,4 @@ The API tests use memory instead of MySQL. The comment at the top of [api.test.j
 
 ## License
 
-The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://hotel-la-villa.vercel.app/#/aboutus) and in [content.js](src/content.js). The villa doesn’t exist, and its picture by night was calculated from the one by day. Most of the furniture and all fabrics, woods and tiles in the rendered rooms come from [Poly Haven](https://polyhaven.com) under CC0. The fonts Rozha One and Hind are under the SIL Open Font License.
+The code is under the [MIT license](LICENSE). The photos come from Wikimedia Commons under their own licenses, listed on the [About page](https://hotel-la-villa.vercel.app/#/aboutus) and in [content.js](src/content.js). The spa and the pool by night were calculated from them. The villa doesn’t exist, and its picture by night was calculated from the one by day. Most of the furniture and all fabrics, woods and tiles in the rendered rooms come from [Poly Haven](https://polyhaven.com) under CC0. The fonts Rozha One and Hind are under the SIL Open Font License.

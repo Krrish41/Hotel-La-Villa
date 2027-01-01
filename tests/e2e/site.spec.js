@@ -235,12 +235,42 @@ test('title, header and dates are there again after the way into the house and b
   }
 });
 
-test('the header stays at the top on every page', async ({ page }) => {
-  for (const path of ['', 'booking', 'rooms/double-bed', 'dining', 'aboutus', 'feedback']) {
+test('the header scrolls away and comes back on the way up, then on the ground of the page', async ({ page }) => {
+  const header = page.locator('.site-header');
+  const clear = 'rgba(0, 0, 0, 0)';
+  await page.setViewportSize({ width: page.viewportSize().width, height: 500 }); // every page is longer than this
+  await page.goto('');
+  await expect(header).toHaveCSS('background-color', clear);
+  for (const path of ['', 'booking', 'rooms/double-bed', 'aboutus']) {
     await page.goto(`#/${path}`);
-    await page.evaluate(() => scrollTo(0, 9999));
-    await expect(page.getByLabel('Time of day at the villa')).toBeInViewport();
+    await expect(page.locator('h1')).toHaveCount(1);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(header, `#/${path}, down`).not.toBeInViewport();
+    await page.evaluate(() => scrollBy(0, -80));
+    await expect(header, `#/${path}, up`).toBeInViewport({ ratio: 1 });
+    await expect(header).not.toHaveCSS('background-color', clear);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(header, `#/${path}, down again`).not.toBeInViewport();
   }
+});
+
+test('the places of the hotel show their name and price without a pointer', async ({ page }, { project }) => {
+  await page.goto('');
+  const places = page.getByRole('region', { name: 'Also in the hotel' });
+  const links = places.getByRole('link');
+  await expect(links).toHaveText(['Breakfast₹900 per stay', 'Spa₹1,500 per stay', 'Gym₹800 per stay', 'Swimming poolFree for all guests']);
+  await places.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY));
+  const boxes = () => links.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
+  const before = await boxes();
+  if (project.name === 'phone') {
+    for (let i = 1; i < 4; i++) expect(before[i].top).toBeGreaterThanOrEqual(before[i - 1].bottom - 1);
+  } else {
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 0.9 });
+    await links.nth(1).hover();
+    await expect.poll(async () => (await boxes())[1].width).toBeGreaterThan(before[1].width * 1.2);
+  }
+  await links.nth(1).click();
+  await expect(page).toHaveURL(/#\/spa$/);
 });
 
 test('scrolling leads through the gate and from room to room, with reduced motion everything stands still', async ({ page }) => {
@@ -260,6 +290,22 @@ test('scrolling leads through the gate and from room to room, with reduced motio
     await expect(page.getByRole('heading', { name: room })).toBeInViewport();
   }
   await expect(keys).toBeHidden();
+});
+
+test('the start page can be left while it still moves', async ({ page }) => {
+  test.setTimeout(60000);
+  for (let i = 0; i < 12; i++) {
+    await page.goto('');
+    await expect(page.locator('.walk')).toBeAttached();
+    await page.evaluate(() => scrollTo(0, 3000));
+    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      scrollTo(0, 2500);
+      document.querySelector('.stay-bar .stay-form > .button').click();
+    });
+    await expect(page.getByRole('heading', { name: 'Rooms', exact: true })).toBeVisible();
+    await page.goto('about:blank');
+  }
 });
 
 test('the menu of a small screen opens, leads to a page and closes', async ({ page }, { project }) => {
@@ -285,7 +331,7 @@ test('a sold-out room says so and can’t be booked', async ({ page }, { project
   }
   await book(page, { name: 'Too Late', slug: 'four-bed-suite', from, nights: 1 });
   await expect(page.getByRole('alert')).toContainText('No room of this type is free');
-  await page.getByRole('link', { name: 'See all rooms' }).click();
+  await page.goto(`#/booking?checkIn=${inDays(from)}&checkOut=${inDays(from + 1)}`);
   await expect(page.getByText('Sold out for these dates')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Four Bed Suite' })).toHaveCount(0);
 
@@ -424,10 +470,74 @@ test('an address without # leads to its page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /doesn/ })).toBeVisible();
 });
 
-test('the demo says that it is one', async ({ page }) => {
-  test.skip(!!API, 'The site is connected to a server.');
-  for (const path of ['', 'booking', 'dashboard']) {
-    await page.goto(`#/${path}`);
-    await expect(page.getByText('Demo: the hotel doesn’t exist, and bookings stay in this browser.')).toHaveCount(1);
+test('names from the menu work as addresses too', async ({ page }) => {
+  for (const [typed, real] of [['pool', 'swimming'], ['breakfast', 'dining'], ['rooms', 'booking'], ['about', 'aboutus'], ['manager', 'login']]) {
+    await page.goto(`#/${typed}`);
+    await expect(page).toHaveURL(new RegExp(`#/${real}`));
+    await expect(page.getByRole('heading', { name: /doesn/ })).toHaveCount(0);
   }
+});
+
+test('the About page shows a room and the share of each of its lights', async ({ page }) => {
+  const light = (name) => page.locator('.five-lights li').filter({ hasText: name });
+  const look = async (hour) => {
+    await page.goto('');
+    await setHour(page, hour);
+    await page.goto('#/aboutus');
+  };
+  await look(9);
+  await expect(light('Morning')).toContainText('100 %');
+  await expect(light('Moon')).toContainText(/\b0 %/);
+  await look(21);
+  await expect(light('Morning')).toContainText(/\b0 %/);
+  await expect(light('Lamps')).toContainText('100 %');
+  await expect(page.getByAltText(/^Blue room/)).toBeVisible();
+});
+
+test('a stay is one shape in the calendar, round at its two ends', async ({ page }) => {
+  test.setTimeout(60000);
+  for (const nights of [1, 2, 10]) {
+    await page.goto(`#/booking?checkIn=${inDays(20)}&checkOut=${inDays(20 + nights)}`);
+    await page.getByRole('button', { name: /^Check-in/ }).click();
+    const from = page.locator(`[data-date="${inDays(20)}"]`);
+    await expect(from).toBeVisible();
+    const days = await page.locator('.month :is(.start, .in, .end) button').evaluateAll((all) => all.map((el) => {
+      const { left, right, top } = el.getBoundingClientRect();
+      const { backgroundColor, borderTopLeftRadius, borderTopRightRadius } = getComputedStyle(el);
+      return { date: el.dataset.date, left, right, top, backgroundColor, round: [borderTopLeftRadius !== '0px', borderTopRightRadius !== '0px'] };
+    }));
+    // On a phone the calendar shows one month, and the stay may end in the next.
+    expect(days[0].date).toBe(inDays(20));
+    expect(new Set(days.map((day) => day.backgroundColor)).size, `${nights} nights in one colour`).toBe(1);
+    days.forEach((day, i) => {
+      expect(day.round, day.date).toEqual([day.date === inDays(20), day.date === inDays(20 + nights)]);
+      const next = days[i + 1];
+      if (next?.top === day.top && next.left > day.left && next.left - day.right < 20) expect(Math.abs(next.left - day.right), `gap after ${day.date}`).toBeLessThan(1);
+    });
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('the demo says that it is one where somebody books and on the About page, and nowhere else', async ({ page }) => {
+  test.skip(!!API, 'The site is connected to a server.');
+  const note = page.getByText(/doesn’t exist|made-up hotel/);
+  for (const path of ['', 'booking', 'dining', 'feedback']) {
+    await page.goto(`#/${path}`);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(note, `#/${path}`).toHaveCount(0);
+  }
+  await page.goto('#/rooms/double-bed');
+  await expect(page.getByText('Demo: the hotel doesn’t exist, and nothing is charged.')).toBeVisible();
+
+  const name = uniqueName('Soon Gone');
+  await book(page, { name, from: 40 });
+  await expect(page.getByRole('heading', { name: 'Your room is booked' })).toBeVisible();
+  await page.goto('#/aboutus');
+  await expect(note.first()).toBeVisible();
+  await page.getByRole('button', { name: 'Reset demo data' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset demo data' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await logIn(page);
+  await page.goto(`#/userdetails?name=${encodeURIComponent(name)}`);
+  await expect(page.getByText('No booking matches these filters.')).toBeVisible();
 });

@@ -36,9 +36,7 @@ function Confirmation({ booking, stay }) {
         <dd>{formatMoney(booking.totalPrice)}</dd>
       </dl>
       <p>
-        {DEMO_MODE
-          ? 'This is a demo: the booking is saved in this browser. No email is sent and nothing is charged.'
-          : 'Write down the booking number. No email is sent, and you pay at the reception.'}
+        {DEMO_MODE ? 'Write down the booking number. No email is sent.' : 'Write down the booking number. No email is sent, and you pay at the reception.'}
       </p>
       <Link to="/booking">Book another room</Link>
     </section>
@@ -81,8 +79,10 @@ function BookingForm({ room, stay, onBooked }) {
         ))}
       </fieldset>
       <Field label="Name" name="name" maxLength={120} autoComplete="name" missing="Enter your name." />
-      <EmailField autoComplete="email" missing="Enter your email." />
-      <PhoneField autoComplete="tel" missing="Enter your phone number." />
+      <div className="pair">
+        <EmailField autoComplete="email" missing="Enter your email." />
+        <PhoneField autoComplete="tel" missing="Enter your phone number." />
+      </div>
       <p className="total">
         <strong>{formatMoney(quote.total)}</strong> for {count(quote.nights, 'night')}
         {amenities.length > 0 && ` and ${count(amenities.length, 'extra')}`}
@@ -95,6 +95,7 @@ function BookingForm({ room, stay, onBooked }) {
       <button className="button" disabled={sending}>
         {sending ? 'Booking…' : `Book for ${formatMoney(quote.total)}`}
       </button>
+      {DEMO_MODE && <small>Demo: the hotel doesn’t exist, and nothing is charged.</small>}
     </Form>
   );
 }
@@ -133,7 +134,6 @@ export default function Room() {
           </ul>
           <StayForm {...stay} roomType={room.type} onChange={(next) => setSearchParams(next, { replace: true })} />
           <BookingForm room={room} stay={stay} onBooked={(answer) => setBooking({ booking: answer, stay })} />
-          <Link to={`/booking?${createSearchParams(stay)}`}>See all rooms</Link>
         </div>
       )}
     </div>

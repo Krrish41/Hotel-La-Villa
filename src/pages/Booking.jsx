@@ -7,7 +7,7 @@ import { ROOMS } from '../content.js';
 import { count, formatMoney } from '../format.js';
 import { readStay } from '../stay.js';
 import { useTitle } from '../useTitle.js';
-import { SceneStill } from '../villa/Scene.jsx';
+import { SceneStill, wallOf } from '../villa/Scene.jsx';
 
 function freeText(rooms) {
   if (rooms === 0) return 'Sold out for these dates';
@@ -18,7 +18,7 @@ function Door({ room, stay, free }) {
   const nights = stay && nightsBetween(stay.checkIn, stay.checkOut);
   return (
     <li className={free === 0 ? 'door full' : 'door'}>
-      <div className="arch">
+      <div className="arch" style={wallOf(`${room.slug}-tall`)}>
         <SceneStill name={room.slug} alt={room.alt} />
       </div>
       <div className="door-text">

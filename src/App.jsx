@@ -5,7 +5,6 @@ import AmenityIncome from './admin/AmenityIncome.jsx';
 import Bookings from './admin/Bookings.jsx';
 import Dashboard from './admin/Dashboard.jsx';
 import Ratings from './admin/Ratings.jsx';
-import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import About from './pages/About.jsx';
 import Amenity from './pages/Amenity.jsx';
@@ -24,11 +23,10 @@ function Site() {
 
   return (
     <>
-      <Header key={pathname} overSky={pathname === '/'} />
+      <Header key={pathname} />
       <main>
         <Outlet />
       </main>
-      <Footer />
     </>
   );
 }
@@ -53,6 +51,12 @@ export default function App() {
           <Route path="amenities" element={<AmenityIncome />} />
           <Route path="roomratings" element={<Ratings />} />
         </Route>
+        {/* Names from the menu that somebody may type, and old addresses */}
+        <Route path="rooms" element={<Navigate to="/booking" replace />} />
+        <Route path="breakfast" element={<Navigate to="/dining" replace />} />
+        <Route path="pool" element={<Navigate to="/swimming" replace />} />
+        <Route path="about" element={<Navigate to="/aboutus" replace />} />
+        <Route path="manager" element={<Navigate to="/dashboard" replace />} />
         <Route path="b1" element={<Navigate to="/rooms/four-bed-suite" replace />} />
         <Route path="b2" element={<Navigate to="/rooms/twin-bed" replace />} />
         <Route path="b3" element={<Navigate to="/rooms/double-bed" replace />} />

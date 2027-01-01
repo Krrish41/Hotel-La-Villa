@@ -4,7 +4,7 @@ import { getHour, lightOf, onHour, useHour } from './hour.js';
 import { LAYERS, canDrawRooms, createRoomLight } from './room-light.js';
 
 const FILES = import.meta.glob('../rooms/*.avif', { eager: true, query: '?url', import: 'default' });
-const file = (name) => FILES[`../rooms/${name}.avif`];
+export const file = (name) => FILES[`../rooms/${name}.avif`];
 
 const upright = matchMedia('(max-aspect-ratio: 4/5)');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,11 +15,24 @@ function watchUpright(tell) {
   return () => upright.removeEventListener('change', tell);
 }
 
+// The colour of the wall, which a scene shows until its picture is there
+export function wallOf(key) {
+  const { day, evening, night } = rooms[key].walls;
+  return { '--wall-day': day, '--wall-evening': evening, '--wall-night': night };
+}
+
 async function loadImage(src) {
   const image = new Image();
   image.src = src;
   await image.decode();
   return image;
+}
+
+// Fetches the finished picture of a scene before it comes into view, so that a fast visitor doesn't pass an empty wall.
+export function prepareScene(name) {
+  const image = new Image();
+  image.fetchPriority = 'low';
+  image.src = file(`${name}-${upright.matches ? 'tall' : 'wide'}-by-${lightOf(getHour())}`);
 }
 
 // The finished pictures of the day, the evening and the night, one over the other, so that the light changes softly.
@@ -173,9 +186,8 @@ export default function Scene({ name, alt, eager, active = true, ref }) {
     };
   }, [key, active]);
 
-  const { day, evening, night } = rooms[key].walls;
   return (
-    <div className="room-view" ref={box} style={{ '--wall-day': day, '--wall-evening': evening, '--wall-night': night }}>
+    <div className="room-view" ref={box} style={wallOf(key)}>
       {active && <SceneStill key={key} {...{ name, shot, alt, eager }} />}
       {/* A new element every time, because a canvas keeps its first WebGL context. */}
       <canvas key={`${key} ${active}`} ref={canvas} className={isLit ? 'lit' : undefined} aria-hidden="true" />

@@ -7,7 +7,7 @@ Three Python scripts build the four rooms, the breakfast table and the reception
 | [rooms.py](rooms.py) | Builds every scene and renders it with Cycles, every light by itself |
 | [parts.py](parts.py) | Walls, beds with simulated covers, lamps and materials |
 | [assets.py](assets.py) | Fetches furniture and textures from [Poly Haven](https://polyhaven.com) (CC0) into `render/assets`, which Git ignores |
-| [pack.py](pack.py) | Turns the lights into AVIF files and writes `rooms.json` |
+| [pack.py](pack.py) | Turns the lights into AVIF files and writes `rooms.json`. Of the room in `SHOWN` it also saves each light as a small finished picture for the About page |
 
 ## Run it
 

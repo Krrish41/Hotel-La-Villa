@@ -3,6 +3,7 @@ import { RECEPTION } from '../content.js';
 import { along, getHour, onHour, useHour } from './hour.js';
 import { createNightLight } from './night-light.js';
 import Scene from './Scene.jsx';
+import Sun from './Sun.jsx';
 import { NIGHT } from './VillaView.jsx';
 import villaDay from './villa-day.avif';
 import villaNight from './villa-night.avif';
@@ -46,7 +47,7 @@ function useWalk(section, stage, scene, hall) {
       villa.style.transform = zoom > 1 ? `scale(${zoom})` : '';
       // The letters are above the window by then. Left in, their mask grows 30 times as large, and Chromium drops other
       // layers for it: title, header and dates were gone after the way back.
-      title.style.display = zoom > 3.2 ? 'none' : '';
+      title.style.display = zoom > 2.6 ? 'none' : '';
       photo.style.visibility = p > 0.02 ? 'visible' : 'hidden';
       photo.style.opacity = clamp((p - 0.02) / 0.14);
       photo.style.clipPath =
@@ -179,8 +180,9 @@ export default function Arrival({ children }) {
             />
             {!isLit && <img src={villaNight} width="2560" height="1440" alt="" style={{ opacity: along(NIGHT, hour) }} />}
             <canvas ref={canvas} className={isLit ? 'lit' : undefined} aria-hidden="true" />
-            {/* The sky is the mask, so the trees and the roof stand in front of the letters. */}
+            {/* The sky is the mask, so the trees and the roof stand in front of the sun and the letters. */}
             <div className="sky-title">
+              <Sun />
               <h1>La Villa</h1>
             </div>
           </div>
